@@ -1,0 +1,28 @@
+{
+  "valid": [
+    { "text": " 10H ", "card": "10h" },
+    { "text": "10h", "card": "10h" },
+    { "text": "10♥", "card": "10h" },
+    { "text": "kd", "card": "Kd" },
+    { "text": "Kd", "card": "Kd" },
+    { "text": " a♠ ", "card": "As" },
+    { "text": "As", "card": "As" },
+    { "text": "j♦", "card": "Jd" }
+  ],
+  "invalid": [
+    "1h",
+    "11s",
+    "10",
+    "h",
+    "",
+    "   ",
+    "AA",
+    "10x",
+    "Q",
+    "0s",
+    "T♠",
+    "Kdd",
+    "10 h"
+  ],
+  "duplicateIds": ["5s", "5s", "5h"]
+}

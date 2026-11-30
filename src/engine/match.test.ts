@@ -72,6 +72,9 @@ describe('M2 match transitions', () => {
 
   it.each([3, 4] as const)('ends in Explosion after a locked five-card Discard pickup for %i players', (playerCount) => {
     const handLimit = DEFAULT_RULES.handLimit[playerCount];
+    const [initialHandCount, afterDrawCount, afterTableSetCount, afterDiscardCount] = playerCount === 4
+      ? [7, 12, 9, 8] as const
+      : [9, 14, 11, 10] as const;
     const seat = 5 % playerCount;
     const discard = parseCards(['4s', '7s', '8s', '9s', '10s']);
     const hand = parseCards(['5s', '6s', '2h', '4h', '6h', '8h', '10h', 'Kd', 'Ac'].slice(0, handLimit));
@@ -106,12 +109,14 @@ describe('M2 match transitions', () => {
       },
     };
 
+    expect(state.currentMatch?.hands[seat]).toHaveLength(initialHandCount);
     state = play(state, seat, { type: 'draw_discard', target: parseCards(['4s'])[0]! });
-    expect(state.currentMatch?.hands[seat]).toHaveLength(handLimit + 5);
+    expect(state.currentMatch?.hands[seat]).toHaveLength(afterDrawCount);
     state = play(state, seat, { type: 'table_set', groups: [parseCards(['4s', '5s', '6s'])] });
-    expect(state.currentMatch?.hands[seat]).toHaveLength(handLimit + 2);
+    expect(state.currentMatch?.hands[seat]).toHaveLength(afterTableSetCount);
     state = play(state, seat, { type: 'discard', card: parseCards(['2h'])[0]! });
 
+    expect(state.currentMatch?.hands[seat]).toHaveLength(afterDiscardCount);
     expect(state.currentMatch).toMatchObject({ status: 'ended', endReason: 'explosion', endSeat: seat });
     expect(state.matches[0]?.scores.map(({ total }) => total)).toEqual(
       Array.from({ length: playerCount }, (_, scoreSeat) => scoreSeat === seat ? DEFAULT_RULES.explosionPenalty : 0),

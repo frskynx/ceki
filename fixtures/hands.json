@@ -17,7 +17,7 @@
     { "name": "fourth non-ace reel needs seri", "hand": ["8s", "8h", "8d"], "target": "8c", "table": [], "expected": "reel_needs_seri" },
     { "name": "fourth non-ace reel with seri", "hand": ["8s", "8h", "8d"], "target": "8c", "table": [["2s", "3s", "4s"]], "expected": "valid" },
     { "name": "fourth ace is allowed without seri", "hand": ["As", "Ah", "Ad"], "target": "Ac", "table": [], "expected": "valid" },
-    { "name": "three-card hand cannot complete a jago", "hand": ["3s", "5s"], "target": "4s", "table": [], "expected": "no_jago" },
+    { "name": "non-adjacent pair is not a jago", "hand": ["3s", "5s"], "target": "4s", "table": [], "expected": "no_jago" },
     { "name": "third ace needs seri", "hand": ["As", "Ah"], "target": "Ad", "table": [], "expected": "reel_needs_seri" },
     { "name": "third ace with seri", "hand": ["As", "Ah"], "target": "Ad", "table": [["2s", "3s", "4s"]], "expected": "valid" },
     { "name": "single ace has no pair", "hand": ["As"], "target": "Ah", "table": [], "expected": "no_jago" },

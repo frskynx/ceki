@@ -1,4 +1,4 @@
-# PRD: Tceki
+# PRD: Ceki
 
 Versi 1.0 • 2026-11-30 • Eksekutor: agentic AI (coding agent)
 
@@ -7,8 +7,8 @@ Versi 1.0 • 2026-11-30 • Eksekutor: agentic AI (coding agent)
 - Dokumen ini berisi keputusan final. Hal yang tidak dibahas: pilih opsi paling sederhana yang tidak melanggar PRD, lalu tulis satu baris di `DECISIONS.md`.
 - Dokumen pendamping: `STYLE.md` (batas visual), `AGENTS.md` (aturan kerja agent), `WORKFLOW.md` (panduan pemilik, bukan untuk agent). Agent membuat dan merawat `DECISIONS.md` dan `PROGRESS.md`.
 - Penanda: **Wajib** (harus ada agar milestone dianggap selesai), **Sebaiknya** (dikerjakan bila tidak mengganggu yang Wajib; jika ditunda, tulis di laporan akhir), **Nanti** (tidak boleh dibangun di v1). Butir tanpa penanda berarti Wajib.
-- "Tceki" hanya nama kerja. Nama itu disimpan di satu konstanta `APP_NAME`.
-- `Tceki.md` (aturan permainan versi 3.0 milik pemilik) hanya latar belakang. Jika berbeda dengan PRD, PRD menang. Perbedaan utama:
+- "Ceki" hanya nama kerja. Nama itu disimpan di satu konstanta `APP_NAME`.
+- `Ceki.md` (aturan permainan versi 3.0 milik pemilik) hanya latar belakang. Jika berbeda dengan PRD, PRD menang. Perbedaan utama:
   1. Tidak ada istilah "Seri mati". Seri selalu boleh diturunkan. Hanya Reel yang butuh Seri aktif.
   2. Status Ceki diumumkan server. Tidak ada klaim Ceki, "lupa announce", atau penalti klaim palsu.
   3. Gap bukan Jago.
@@ -18,11 +18,11 @@ Versi 1.0 • 2026-11-30 • Eksekutor: agentic AI (coding agent)
 
 ## 1. Ringkasan
 
-Tceki adalah aplikasi web yang dijalankan di laptop pemilik untuk memainkan permainan kartu Tceki (3 sampai 4 pemain, 1 deck 52 kartu) bersama teman. Tiap pemain memakai perangkat sendiri. Server memegang deck dan hand semua pemain, menjadi wasit aturan, dan menghitung skor. Pemilik adalah host dan ikut bermain.
+Ceki adalah aplikasi web yang dijalankan di laptop pemilik untuk memainkan permainan kartu Ceki (3 sampai 4 pemain, 1 deck 52 kartu) bersama teman. Tiap pemain memakai perangkat sendiri. Server memegang deck dan hand semua pemain, menjadi wasit aturan, dan menghitung skor. Pemilik adalah host dan ikut bermain.
 
 Masalah yang diselesaikan:
 
-1. Aturan Tceki rumit (Jago, Seri aktif, Trap, Overtaken). Skor dan Overtaken yang dihitung manual rawan sengketa.
+1. Aturan Ceki rumit (Jago, Seri aktif, Trap, Overtaken). Skor dan Overtaken yang dihitung manual rawan sengketa.
 2. Bermain tanpa kartu fisik menuntut hand setiap pemain tersembunyi dari pemain lain.
 3. Pemain bisa AFK atau terputus di tengah game. Harus ada cara melanjutkan permainan tanpa otomatisasi yang mengubah jalannya permainan.
 4. Pemilik masih menyetel aturan. Semua angka aturan harus ada di satu tempat, dan skor harus bisa dihitung ulang dari log.
@@ -92,7 +92,7 @@ Istilah milik pemilik, dengan penyesuaian di PRD ini.
 | Kursi | Posisi pemain di game, bernomor 0 sampai jumlah pemain dikurangi 1, searah jarum jam. |
 | Ruang tunggu | Layar tempat pemain berkumpul sebelum game. |
 
-Istilah "Seri mati" di `Tceki.md` tidak dipakai. Yang ada adalah Reel yang tidak boleh diturunkan karena Seri belum aktif.
+Istilah "Seri mati" di `Ceki.md` tidak dipakai. Yang ada adalah Reel yang tidak boleh diturunkan karena Seri belum aktif.
 
 ## 5. Data model
 
@@ -120,7 +120,7 @@ Semua angka aturan hidup di `src/shared/constants.ts`. Fungsi engine menerima ob
 | `NAME_MAX` | 20 |
 | `LOBBY_DISCONNECT_MS` | 30000 |
 | `SSE_HEARTBEAT_MS` | 15000 |
-| `SESSION_COOKIE` | `tceki_sid` |
+| `SESSION_COOKIE` | `ceki_sid` |
 | `SESSION_MAX_AGE_DAYS` | 30 |
 | `DEFAULT_PORT` | 8787 |
 | `BODY_LIMIT_BYTES` | 16384 |
@@ -171,7 +171,7 @@ Himpunan kartu yang dicari pemain Ceki (K) dan himpunan pasangan Jago hanya hidu
 
 ### 5.6 Identitas
 
-- `sessionId`: 128 bit acak (32 hex), dibuat server, disimpan di cookie `tceki_sid` (HttpOnly, SameSite=Lax, Path=/, Max-Age 30 hari). Rahasia: tidak boleh muncul di view yang dikirim ke klien. Satu sesi sama dengan satu pemain.
+- `sessionId`: 128 bit acak (32 hex), dibuat server, disimpan di cookie `ceki_sid` (HttpOnly, SameSite=Lax, Path=/, Max-Age 30 hari). Rahasia: tidak boleh muncul di view yang dikirim ke klien. Satu sesi sama dengan satu pemain.
 - `playerId`: 8 hex acak, publik. Dipakai di view dan sebagai target aksi host.
 - Nama: setelah trim 1 sampai 20 karakter, tanpa karakter kontrol, unik tanpa membedakan huruf besar dan kecil di antara pemain yang sedang ada.
 
@@ -305,7 +305,8 @@ Reel selain 4 Ace hanya boleh ada di Table jika Seri aktif pada Table kerja. 4 A
 **Contoh (4 pemain, batas 7).**
 - Draw dari Deck: Hand 8. Discard satu kartu: Hand 7. Aman.
 - Hand 7, ambil target dengan 3 kartu di atasnya (4 kartu masuk): Hand 11. Lay down Seri 3 kartu: Hand 8. Discard: 7. Aman.
-- Kasus yang sama tanpa lay down: Discard menyisakan 10. Explosion.
+- Hand 7, ambil target dengan 4 kartu di atasnya (5 kartu masuk): Hand 12. Penguncian 6.5 mewajibkan target dan pasangan Jago diturunkan (3 kartu): Hand 9. Discard: 8. Explosion. Menurunkan combo tambahan sampai Hand setelah Discard 7 atau kurang menghindarinya.
+- Pada turn pengambilan Discard, Discard tanpa group yang memenuhi penguncian ditolak `lock_violated` dan tidak pernah sampai ke cek Explosion.
 - Hand 8 setelah Discard karena semua kartu disimpan sebagai combo di Hand (belum diturunkan): Explosion, walaupun semua kartu combo.
 
 **Input tidak valid.** Tidak ada. Explosion bukan error.
@@ -471,7 +472,7 @@ Di ruang tunggu: pemain yang tidak punya koneksi lebih dari `LOBBY_DISCONNECT_MS
 
 ### F1. Ruang tunggu dan identitas (Wajib)
 
-1. Membuka `/` tanpa cookie membuat cookie `tceki_sid` dengan atribut di 5.6 dan menampilkan form nama.
+1. Membuka `/` tanpa cookie membuat cookie `ceki_sid` dengan atribut di 5.6 dan menampilkan form nama.
 2. Join dengan nama valid menambah pemain ke ruang tunggu. Nama tidak valid ditolak dengan `invalid_name` atau `name_taken`.
 3. Pemain ke-5 ditolak `room_full`. Saat game berjalan, sesi tanpa kursi ditolak `game_in_progress`.
 4. Sesi yang sama join dua kali tetap satu pemain.
@@ -605,7 +606,7 @@ Di ruang tunggu: pemain yang tidak punya koneksi lebih dari `LOBBY_DISCONNECT_MS
 
 | Pilihan | Alasan |
 |---|---|
-| Node.js LTS (minimal 22), TypeScript strict, npm | Satu bahasa untuk engine, server, dan klien. Mudah dijalankan satu perintah. |
+| Node.js LTS, minimal 22.12.0 (syarat Vitest), ditulis di engines pada package.json, TypeScript strict, npm | Satu bahasa untuk engine, server, dan klien. Mudah dijalankan satu perintah. |
 | Fastify 5 untuk server | Populer, routing sederhana, `inject` memudahkan test tanpa membuka port. |
 | SSE (server ke klien) dan POST JSON (klien ke server) | Lebih sederhana dari WebSocket, auto-reconnect bawaan `EventSource`, lewat tunnel cloudflared tanpa konfigurasi tambahan. |
 | React 18 dan Vite untuk klien | Populer, build statis yang disajikan server. |

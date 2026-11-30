@@ -1,0 +1,45 @@
+{
+  "playerCount": 4,
+  "cases": [
+    {
+      "name": "leader reset after an overtaking positive delta",
+      "matchIndex": 5,
+      "totals": [40, 40, 0, 0],
+      "reachedAt": [2, 4, 0, 0],
+      "totalsPrev": [30, 35, 0, 0],
+      "deltas": [-3, 12, 0, 0],
+      "expectedTotals": [0, 52, 0, 0],
+      "expectedOvertaken": [0]
+    },
+    {
+      "name": "zero delta cannot overtake",
+      "matchIndex": 3,
+      "totals": [60, 50, 0, 0],
+      "reachedAt": [1, 2, 0, 0],
+      "totalsPrev": [50, 45, 0, 0],
+      "deltas": [-25, 0, 0, 0],
+      "expectedTotals": [35, 50, 0, 0],
+      "expectedOvertaken": []
+    },
+    {
+      "name": "nonpositive player is not reset",
+      "matchIndex": 2,
+      "totals": [-10, -20, 0, 0],
+      "reachedAt": [1, 1, 0, 0],
+      "totalsPrev": [0, 0, 0, 0],
+      "deltas": [0, 30, 0, 0],
+      "expectedTotals": [-10, 10, 0, 0],
+      "expectedOvertaken": []
+    },
+    {
+      "name": "tied opening match does not overtake",
+      "matchIndex": 1,
+      "totals": [0, 0, 0, 0],
+      "reachedAt": [0, 0, 0, 0],
+      "totalsPrev": [0, 0, 0, 0],
+      "deltas": [0, 0, 0, 0],
+      "expectedTotals": [0, 0, 0, 0],
+      "expectedOvertaken": []
+    }
+  ]
+}

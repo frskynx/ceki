@@ -1,10 +1,12 @@
 import middie from '@fastify/middie';
 import { createServer as createViteServer } from 'vite';
-import { DEFAULT_PORT } from '../shared/constants.js';
+import { APP_NAME, DEFAULT_PORT } from '../shared/constants.js';
 import { createApp, LOOPBACK_HOST } from './app.js';
+import { createHostKey } from './host.js';
 
 async function startDevelopmentServer(): Promise<void> {
-  const app = createApp();
+  const hostKey = createHostKey();
+  const app = createApp({ hostKey, development: true });
   const vite = await createViteServer({
     appType: 'spa',
     server: {
@@ -21,7 +23,7 @@ async function startDevelopmentServer(): Promise<void> {
 
   try {
     const address = await app.listen({ host: LOOPBACK_HOST, port: DEFAULT_PORT });
-    console.log(`Ceki development server: ${address}`);
+    console.log(`${APP_NAME} host URL: ${address}/?host=${hostKey}`);
   } catch (error) {
     await vite.close();
     app.log.error(error);

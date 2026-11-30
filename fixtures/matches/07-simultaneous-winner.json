@@ -1,0 +1,11 @@
+{
+  "playerCount": 4,
+  "matchIndex": 6,
+  "totals": [95, 90, 0, 0],
+  "reachedAt": [2, 3, 0, 0],
+  "totalsPrev": [80, 70, 0, 0],
+  "deltas": [8, 25, 0, 0],
+  "expectedTotals": [0, 115, 0, 0],
+  "expectedOvertaken": [0],
+  "expectedWinnerSeat": 1
+}

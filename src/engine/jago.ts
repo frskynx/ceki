@@ -7,6 +7,11 @@ export type DiscardTargetResult =
   | { ok: true; cards: CardId[] }
   | { ok: false; code: DiscardTargetError };
 
+export interface JagoCompletion {
+  pair: readonly [CardId, CardId];
+  kind: 'seri' | 'reel';
+}
+
 export interface DiscardTargetInput {
   initialHand: readonly CardId[];
   finalTable: readonly (readonly CardId[])[];
@@ -25,17 +30,18 @@ function rankGroup(rank: CardRank): 'number' | 'face' | null {
   return null;
 }
 
-function targetCompletesJago(hand: readonly CardId[], target: CardId): { seri: boolean; reel: boolean } {
+export function findJagoPairs(hand: readonly CardId[], target: CardId): JagoCompletion[] {
   const targetDetails = getCardDetails(target);
-  if (!targetDetails) return { seri: false, reel: false };
+  if (!targetDetails) return [];
 
-  let seri = false;
-  let reel = false;
+  const completions: JagoCompletion[] = [];
   for (let firstIndex = 0; firstIndex < hand.length; firstIndex += 1) {
-    const first = getCardDetails(hand[firstIndex]!);
+    const firstCard = hand[firstIndex]!;
+    const first = getCardDetails(firstCard);
     if (!first) continue;
     for (let secondIndex = firstIndex + 1; secondIndex < hand.length; secondIndex += 1) {
-      const second = getCardDetails(hand[secondIndex]!);
+      const secondCard = hand[secondIndex]!;
+      const second = getCardDetails(secondCard);
       if (!second) continue;
 
       if (
@@ -45,7 +51,7 @@ function targetCompletesJago(hand: readonly CardId[], target: CardId): { seri: b
         targetDetails.suit !== first.suit &&
         targetDetails.suit !== second.suit
       ) {
-        reel = true;
+        completions.push({ pair: [firstCard, secondCard], kind: 'reel' });
       }
 
       const group = rankGroup(first.rank);
@@ -65,12 +71,12 @@ function targetCompletesJago(hand: readonly CardId[], target: CardId): { seri: b
 
       const targetRank = CARD_RANKS.indexOf(targetDetails.rank);
       if (targetRank === Math.min(firstRank, secondRank) - 1 || targetRank === Math.max(firstRank, secondRank) + 1) {
-        seri = true;
+        completions.push({ pair: [firstCard, secondCard], kind: 'seri' });
       }
     }
   }
 
-  return { seri, reel };
+  return completions;
 }
 
 function isFourthAce(hand: readonly CardId[], target: CardId): boolean {
@@ -83,12 +89,14 @@ export function validateDiscardTarget(input: DiscardTargetInput): DiscardTargetR
   const targetIndex = input.discard.indexOf(input.target);
   if (targetIndex === -1) return { ok: false, code: 'unknown_target' };
 
-  const completion = targetCompletesJago(input.initialHand, input.target);
-  if (!completion.seri && !completion.reel) return { ok: false, code: 'no_jago' };
+  const completions = findJagoPairs(input.initialHand, input.target);
+  const hasSeri = completions.some(({ kind }) => kind === 'seri');
+  const hasReel = completions.some(({ kind }) => kind === 'reel');
+  if (!hasSeri && !hasReel) return { ok: false, code: 'no_jago' };
 
   if (
-    completion.reel &&
-    !completion.seri &&
+    hasReel &&
+    !hasSeri &&
     !isFourthAce(input.initialHand, input.target) &&
     !isSeriActive(input.finalTable)
   ) {

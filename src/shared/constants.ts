@@ -44,6 +44,7 @@ export const EXPLOSION_PENALTY = -25;
 export const NAME_MAX = 20;
 export const LOBBY_DISCONNECT_MS = 30_000;
 export const SSE_HEARTBEAT_MS = 15_000;
+export const MAX_SSE_CONNECTIONS = 8;
 export const SESSION_COOKIE = 'ceki_sid';
 export const SESSION_MAX_AGE_DAYS = 30;
 export const DEFAULT_PORT = 8787;

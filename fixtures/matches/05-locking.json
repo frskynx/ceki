@@ -1,0 +1,22 @@
+{
+  "playerCount": 3,
+  "deckPrefix": [
+    "2c", "3s", "4s", "5s", "6s", "8s", "10s", "Ah", "Kd",
+    "2h", "4h", "6h", "8h", "10h", "3d", "5d", "7d", "9d",
+    "As", "Ad", "Ac", "Js", "Qs", "Ks", "Jd", "Qd", "Kh",
+    "Jc", "Qc", "Kc"
+  ],
+  "setupActions": [
+    { "type": "draw_deck", "seat": 0 },
+    { "type": "discard", "seat": 0, "card": "4s" },
+    { "type": "draw_deck", "seat": 1 },
+    { "type": "discard", "seat": 1, "card": "Qc" },
+    { "type": "draw_deck", "seat": 2 },
+    { "type": "discard", "seat": 2, "card": "Kc" },
+    { "type": "draw_discard", "seat": 0, "target": "4s" }
+  ],
+  "invalidGroups": [["3s", "4s", "5s"]],
+  "validGroups": [["4s", "5s", "6s"]],
+  "discardCard": "8s",
+  "expectedError": "lock_violated"
+}

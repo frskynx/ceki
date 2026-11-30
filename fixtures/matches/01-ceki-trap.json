@@ -1,0 +1,33 @@
+{
+  "playerCount": 3,
+  "deckPrefix": [
+    "As", "2s", "3h", "4h", "5h", "6h", "8h", "9h", "7s",
+    "2d", "3d", "4d", "7h", "7d", "9c", "5c", "6c", "7c",
+    "5d", "6d", "8d", "9d", "10d", "Jd", "Qh", "Ah", "Ac",
+    "Qd", "Jh", "Kd", "10h"
+  ],
+  "actions": [
+    { "type": "draw_deck", "seat": 0 },
+    { "type": "discard", "seat": 0, "card": "Qd" },
+    { "type": "draw_deck", "seat": 1 },
+    { "type": "table_set", "seat": 1, "groups": [["2d", "3d", "4d"]] },
+    { "type": "discard", "seat": 1, "card": "Jh" },
+    { "type": "draw_deck", "seat": 2 },
+    { "type": "discard", "seat": 2, "card": "Kd" },
+    { "type": "draw_deck", "seat": 0 },
+    { "type": "discard", "seat": 0, "card": "7s" },
+    { "type": "draw_discard", "seat": 1, "target": "7s" },
+    { "type": "table_set", "seat": 1, "groups": [["7s", "7h", "7d"]] },
+    { "type": "discard", "seat": 1, "card": "9c" }
+  ],
+  "expected": {
+    "endReason": "ceki",
+    "endSeat": 1,
+    "finisher": "9c",
+    "traps": [{ "makerSeat": 0, "card": "7s" }],
+    "scores": [
+      { "seat": 0, "trap": -5 },
+      { "seat": 1, "combo": 9, "finisher": 5, "total": 14 }
+    ]
+  }
+}

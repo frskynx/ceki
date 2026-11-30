@@ -1,0 +1,22 @@
+{
+  "playerCount": 4,
+  "deckPrefix": [
+    "As", "Ah", "Ad", "Ac", "2s", "4s", "6s",
+    "2d", "3d", "4d", "5d", "6d", "8d", "9d",
+    "2h", "3h", "4h", "5h", "6h", "8h", "9h",
+    "2c", "3c", "4c", "5c", "7h", "7d", "9c"
+  ],
+  "deckRemainder": "canonical, excluding lastDeckCard",
+  "lastDeckCard": "7s",
+  "actions": {
+    "drawDeckAndDiscardDrawnThroughTurn": 23,
+    "setup": { "turn": 4, "type": "table_set", "groups": [["2c", "3c", "4c", "5c"]] },
+    "lastTurn": {
+      "turn": 24,
+      "type": "table_set",
+      "groups": [["7s", "7h", "7d"]],
+      "discard": "9c"
+    }
+  },
+  "expected": { "endReason": "ceki", "endSeat": 3, "finisher": "9c" }
+}

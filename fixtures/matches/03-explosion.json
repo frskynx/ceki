@@ -1,0 +1,28 @@
+{
+  "playerCount": 4,
+  "deckPrefix": [
+    "4s", "5s", "6s", "2s", "3s", "8s", "9s",
+    "Js", "Qs", "Ks", "2d", "4d", "6d", "8d",
+    "As", "Ah", "Ad", "2h", "4h", "6h", "8h",
+    "Ac", "3c", "5c", "7c", "9c", "10c", "Jc"
+  ],
+  "deckRemainder": "canonical",
+  "target": "4s",
+  "actions": {
+    "discardTargetOnTurn": 1,
+    "tableSetOnTurn": { "turn": 2, "groups": [["Js", "Qs", "Ks"]] },
+    "drawDeckAndDiscardDrawnOnOtherTurns": true,
+    "pickupTargetOnTurn": 17,
+    "afterPickup": {
+      "tableSet": [["4s", "5s", "6s"]],
+      "discard": "2s"
+    }
+  },
+  "expected": {
+    "endReason": "explosion",
+    "endSeat": 0,
+    "explosionScore": -25,
+    "otherScores": 0,
+    "expensiveComboSeat": 1
+  }
+}

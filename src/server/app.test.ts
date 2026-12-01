@@ -9,7 +9,7 @@ import { nextStarterSeat } from '../engine/game.js';
 import { DEFAULT_RULES, MAX_SSE_CONNECTIONS, MIN_PLAYERS } from '../shared/constants.js';
 import type { CardId } from '../engine/cards.js';
 import type { GameRecord, ServerView } from '../shared/types.js';
-import { createApp, LOOPBACK_HOST, type AppOptions } from './app.js';
+import { createApp, LOOPBACK_HOST, parseBindHost, type AppOptions } from './app.js';
 import { GameStore } from './store.js';
 
 const HOST_KEY = 'a'.repeat(32);
@@ -146,7 +146,7 @@ describe('M3 HTTP server', () => {
     expect(response.headers['content-type']).toContain('text/html');
     expect(response.headers['set-cookie']).toMatch(/^ceki_sid=[0-9a-f]{32}; HttpOnly; SameSite=Lax; Path=\//i);
     expect(response.headers['content-security-policy']).toContain("default-src 'self'");
-    expect(response.body).toContain('<title>Ceki</title>');
+    expect(response.body).toContain('<title>Ceki — Ruang tunggu</title>');
   });
 
   it('rejects game start with too few players or players who are not all ready', async () => {
@@ -371,9 +371,18 @@ describe('M3 HTTP server', () => {
     for (const controller of controllers) controller.abort();
   });
 
-  it('binds only to the loopback address', async () => {
+  it('defaults the bind address to loopback and accepts a specific IPv4 address', () => {
+    expect(parseBindHost(undefined)).toBe(LOOPBACK_HOST);
+    expect(parseBindHost('172.21.0.1')).toBe('172.21.0.1');
+  });
+
+  it.each(['', '0.0.0.0', 'localhost', '172.21.0.999'])('rejects unsafe or invalid bind address %s', (host) => {
+    expect(() => parseBindHost(host)).toThrow(RangeError);
+  });
+
+  it('binds to loopback by default', async () => {
     const { app } = await makeApp();
-    await app.listen({ host: LOOPBACK_HOST, port: 0 });
+    await app.listen({ host: parseBindHost(undefined), port: 0 });
 
     const address = app.server.address();
     expect(address).not.toBeNull();

@@ -1,4 +1,5 @@
 import { randomInt, randomUUID, randomBytes } from 'node:crypto';
+import { isIPv4 } from 'node:net';
 import { readFile } from 'node:fs/promises';
 import { extname, resolve, sep } from 'node:path';
 import Fastify, { type FastifyReply, type FastifyRequest } from 'fastify';
@@ -440,4 +441,13 @@ export function parsePort(value: string | undefined): number {
   const port = Number(value);
   if (!Number.isSafeInteger(port) || port < 1 || port > 65_535) throw new RangeError('PORT must be an integer from 1 to 65535.');
   return port;
+}
+
+export function parseBindHost(value: string | undefined): string {
+  if (value === undefined) return LOOPBACK_HOST;
+  const host = value.trim();
+  if (!isIPv4(host) || host === '0.0.0.0') {
+    throw new RangeError('CEKI_BIND_HOST must be a specific IPv4 address, not a wildcard.');
+  }
+  return host;
 }

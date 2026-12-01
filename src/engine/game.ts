@@ -80,7 +80,9 @@ function above(state: Pick<GameState, 'totals' | 'reachedAt' | 'totalsPrev'>, fi
   return false;
 }
 
-export function rankedSeats(state: Pick<GameState, 'seats' | 'totals' | 'reachedAt' | 'totalsPrev'>): number[] {
+export function rankedSeats(state: Pick<GameState, 'totals' | 'reachedAt' | 'totalsPrev'> & {
+  seats: readonly Pick<SeatState, 'seat'>[];
+}): number[] {
   return state.seats
     .map(({ seat }) => seat)
     .sort((left, right) => {

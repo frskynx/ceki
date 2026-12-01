@@ -10,7 +10,7 @@
     "dev": "tsx watch src/server/dev.ts",
     "build": "tsc -p tsconfig.build.json && vite build",
     "start": "node dist/server/server/main.js",
-    "test": "vitest run",
+    "test": "vitest run && tsx scripts/smoke.ts && npm run build && tsx scripts/check-offline.ts",
     "typecheck": "tsc --noEmit",
     "lint": "eslint ."
   },

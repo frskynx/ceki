@@ -1,0 +1,37 @@
+import { getCardDetails, type CardId, type CardSuit } from '../../engine/cards.js';
+import { id } from '../i18n/id.js';
+
+const suitSymbols: Record<CardSuit, string> = {
+  s: '♠',
+  h: '♥',
+  d: '♦',
+  c: '♣',
+};
+
+export function cardLabel(card: CardId): string {
+  const details = getCardDetails(card);
+  if (details === null) throw new TypeError('Card id must be canonical.');
+  return id.game.cardLabel(details.rank, id.game.suitNames[details.suit]);
+}
+
+interface PlayingCardProps {
+  card: CardId;
+  size: 'hand' | 'table' | 'discard';
+}
+
+export function PlayingCard({ card, size }: PlayingCardProps) {
+  const details = getCardDetails(card);
+  if (details === null) throw new TypeError('Card id must be canonical.');
+  const symbol = suitSymbols[details.suit];
+  const color = details.suit === 'h' || details.suit === 'd' ? 'red' : 'black';
+
+  return (
+    <span className={`playing-card-face playing-card-face--${size} playing-card-face--${color}`} aria-hidden="true">
+      <span className="playing-card-corner">
+        <span className="playing-card-rank">{details.rank}</span>
+        <span className="playing-card-suit">{symbol}</span>
+      </span>
+      <span className="playing-card-center">{symbol}</span>
+    </span>
+  );
+}

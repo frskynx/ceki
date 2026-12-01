@@ -1,0 +1,221 @@
+import { useEffect, useMemo, useState } from 'react';
+import type { CardId } from '../../engine/cards.js';
+import type { GameView } from '../../shared/types.js';
+import { ApiError, post } from '../api.js';
+import {
+  getOrCreateActiveGameKey,
+  loadHandOrder,
+  reconcileHandOrder,
+  saveHandOrder,
+} from '../hand-order.js';
+import { id, messageForErrorCode } from '../i18n/id.js';
+import { appendTableGroup } from '../table-groups.js';
+import { DeckPanel } from './DeckPanel.js';
+import { DiscardPanel } from './DiscardPanel.js';
+import { GameActions, type GameActionError, type GameActionKey } from './GameActions.js';
+import { GameControls } from './GameControls.js';
+import { GameResults } from './GameResults.js';
+import { GameSeat } from './GameSeat.js';
+import { HandPanel } from './HandPanel.js';
+
+interface GameTableProps {
+  view: GameView;
+}
+
+function activeGameKey(): string {
+  try {
+    return getOrCreateActiveGameKey(window.sessionStorage, () => window.crypto.randomUUID());
+  } catch {
+    return window.crypto.randomUUID();
+  }
+}
+
+export function GameTable({ view }: GameTableProps) {
+  const [gameKey] = useState(activeGameKey);
+  const [handOrder, setHandOrder] = useState<CardId[]>(() => {
+    try {
+      return loadHandOrder(window.sessionStorage, gameKey);
+    } catch {
+      return [];
+    }
+  });
+  const [selectedCards, setSelectedCards] = useState<CardId[]>([]);
+  const [discardTarget, setDiscardTarget] = useState<CardId | null>(null);
+  const [pendingAction, setPendingAction] = useState<GameActionKey | null>(null);
+  const [actionError, setActionError] = useState<GameActionError | null>(null);
+  const match = view.match;
+  const ownSeat = view.players.find((player) => player.seat === view.viewer.seat);
+  const ownHand = useMemo(() => ownSeat?.hand ?? [], [ownSeat?.hand]);
+  const orderedHand = useMemo(() => reconcileHandOrder(handOrder, ownHand), [handOrder, ownHand]);
+  const isOwnTurn = match !== null && view.viewer.seat === match.turn.seat;
+  const matchRunning = match?.status === 'running' && view.status === 'active';
+  const canDraw = matchRunning && isOwnTurn && match?.turn.phase === 'draw';
+  const canArrange = matchRunning && isOwnTurn && match?.turn.phase === 'arrange';
+  const pendingGroups = ownSeat?.pending ?? [];
+  const discardStillAvailable = discardTarget !== null && (match?.discard.includes(discardTarget) ?? false);
+
+  useEffect(() => {
+    try {
+      saveHandOrder(window.sessionStorage, gameKey, orderedHand);
+    } catch {
+      // Storage may be unavailable in a restricted browser context.
+    }
+  }, [gameKey, orderedHand]);
+
+  useEffect(() => {
+    const available = new Set(ownHand);
+    setSelectedCards((selected) => selected.filter((card) => available.has(card)));
+  }, [ownHand]);
+
+  useEffect(() => {
+    setSelectedCards([]);
+    setDiscardTarget(null);
+  }, [match?.turn.number, match?.turn.phase]);
+
+  useEffect(() => {
+    if (!discardStillAvailable) setDiscardTarget(null);
+  }, [discardStillAvailable]);
+
+  async function runAction(action: GameActionKey, payload: object): Promise<boolean> {
+    setPendingAction(action);
+    setActionError(null);
+    try {
+      await post('/api/game/action', payload);
+      return true;
+    } catch (error) {
+      const code = error instanceof ApiError ? error.code : 'unknown';
+      setActionError({ action, message: messageForErrorCode(code) });
+      return false;
+    } finally {
+      setPendingAction(null);
+    }
+  }
+
+  async function handleAction(action: GameActionKey): Promise<void> {
+    if (match === null || ownSeat === undefined) return;
+    let succeeded = false;
+    switch (action) {
+      case 'draw-deck':
+        succeeded = await runAction(action, { type: 'draw_deck' });
+        break;
+      case 'draw-discard':
+        if (discardTarget === null) return;
+        succeeded = await runAction(action, { type: 'draw_discard', target: discardTarget });
+        break;
+      case 'lay-down':
+        succeeded = await runAction(action, {
+          type: 'table_set',
+          groups: appendTableGroup(pendingGroups, selectedCards),
+        });
+        break;
+      case 'take-back':
+        succeeded = await runAction(action, { type: 'table_set', groups: [] });
+        break;
+      case 'discard': {
+        if (selectedCards.length !== 1) return;
+        const [card] = selectedCards;
+        if (card === undefined) return;
+        succeeded = await runAction(action, { type: 'discard', card });
+        break;
+      }
+    }
+    if (succeeded) {
+      setSelectedCards([]);
+      if (action === 'draw-deck' || action === 'draw-discard') setDiscardTarget(null);
+    }
+  }
+
+  function toggleSelectedCard(card: CardId): void {
+    setSelectedCards((selected) => selected.includes(card)
+      ? selected.filter((candidate) => candidate !== card)
+      : [...selected, card]);
+  }
+
+  if (view.status === 'cancelled') {
+    return (
+      <div className="game-board">
+        <header className="game-heading">
+          <div>
+            <p className="game-heading-kicker">{id.game.gameCancelled}</p>
+            <h1>{id.game.gameCancelled}</h1>
+          </div>
+        </header>
+        <GameControls view={view} />
+      </div>
+    );
+  }
+
+  if (match === null) {
+    return (
+      <section className="game-board panel" aria-labelledby="game-table-title">
+        <h1 id="game-table-title">{id.game.tableTitle}</h1>
+        <p>{id.game.matchUnavailable}</p>
+      </section>
+    );
+  }
+
+  if (match.status === 'ended') return <GameResults view={view} match={match} />;
+
+  const currentPlayer = view.players.find((player) => player.seat === match.turn.seat);
+  const phaseText = match.turn.phase === 'draw' ? id.game.drawPhase : id.game.arrangePhase;
+
+  return (
+    <div className="game-board">
+      <header className="game-heading">
+        <div>
+          <p className="game-heading-kicker">{id.game.matchNumber(match.matchIndex)}</p>
+          <h1>{id.game.tableTitle}</h1>
+        </div>
+        <div className="game-turn-summary" role="status" aria-live="polite">
+          <span className="game-turn-label">{id.game.currentTurnLabel}</span>
+          <strong>{currentPlayer?.name ?? id.game.unknownPlayer}</strong>
+          <span>{phaseText}</span>
+        </div>
+      </header>
+
+      <section className="game-seat-grid" aria-label={id.game.seatsLabel}>
+        {view.players.map((player) => (
+          <GameSeat
+            key={player.playerId}
+            player={player}
+            total={view.totals[player.seat] ?? 0}
+            isTurn={match.status === 'running' && match.turn.seat === player.seat}
+          />
+        ))}
+      </section>
+
+      <div className="game-piles">
+        <DiscardPanel
+          cards={match.discard}
+          selectedCard={discardTarget}
+          onSelectCard={setDiscardTarget}
+        />
+        <DeckPanel count={match.deckCount} />
+      </div>
+
+      <div className="game-bottom">
+        <HandPanel
+          cards={orderedHand}
+          selectedCards={selectedCards}
+          onToggleCard={toggleSelectedCard}
+          onReorder={setHandOrder}
+        />
+        <div className="game-controls-column">
+          {!ownSeat && <p className="game-no-seat" role="status">{id.game.noSeat}</p>}
+          <GameActions
+            canDraw={canDraw}
+            canDrawDiscard={canDraw && discardStillAvailable}
+            canLayDown={canArrange && selectedCards.length !== 0}
+            canTakeBack={canArrange && pendingGroups.length > 0}
+            canDiscard={canArrange && selectedCards.length === 1}
+            busy={pendingAction !== null}
+            discardTarget={discardStillAvailable ? discardTarget : null}
+            actionError={actionError}
+            onAction={(action) => void handleAction(action)}
+          />
+        </div>
+      </div>
+      <GameControls view={view} />
+    </div>
+  );
+}

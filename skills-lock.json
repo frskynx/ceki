@@ -1,0 +1,47 @@
+{
+  "skills": {
+    "character-design": {
+      "commit": "e8dcf4e8737921a10088bd5c9eb65e81f74c051f",
+      "computedHash": "57f5a3e4c2ee8875a12a936af17e3d0474b2d90ba955c620812dc381877e9858",
+      "skillPath": "skills/character-design/SKILL.md",
+      "source": "omer-metin/skills-for-antigravity",
+      "sourceType": "github"
+    },
+    "figcraft": {
+      "commit": "5ffc79166e39a74e598c71b318a8055d34b4d5d6",
+      "computedHash": "cb41e2f57b9caf2ebc8e2231bf403fb8952e755e6e6c3c42fab1e5a24a81f54e",
+      "skillPath": "figcraft/SKILL.md",
+      "source": "gokalpgecekusu/artcraft-skills",
+      "sourceType": "github"
+    },
+    "game-design-core": {
+      "commit": "e8dcf4e8737921a10088bd5c9eb65e81f74c051f",
+      "computedHash": "96ed879c24e173f4a888815c96465ddfb9c9b57b1e8b90d17e94c2350b73a00d",
+      "skillPath": "skills/game-design-core/SKILL.md",
+      "source": "omer-metin/skills-for-antigravity",
+      "sourceType": "github"
+    },
+    "game-ui-design": {
+      "commit": "e8dcf4e8737921a10088bd5c9eb65e81f74c051f",
+      "computedHash": "6c2293a16bd99d821145d438665215970fa6c6fd75f578b4990f8237e0f497bb",
+      "skillPath": "skills/game-ui-design/SKILL.md",
+      "source": "omer-metin/skills-for-antigravity",
+      "sourceType": "github"
+    },
+    "game-ui-ux": {
+      "commit": "4a1a306d4edd3b7668012d3f5a2849246ed5be10",
+      "computedHash": "0fb4cfd34e6781c2c87e1756f2ddf6e6374d498edffb288cbb195fea04fee39f",
+      "skillPath": "skills/disciplines/game-ui-ux/SKILL.md",
+      "source": "gamedev-skills/awesome-gamedev-agent-skills",
+      "sourceType": "github"
+    },
+    "illustration-style": {
+      "commit": "42241ae6e1f74a536a731923b4ea3ec24a3a6a43",
+      "computedHash": "397d27de067f053ab8fef804eb4881c65fdec9234b6ed401adb55e71c9579861",
+      "skillPath": "ui-design/skills/illustration-style/SKILL.md",
+      "source": "Owl-Listener/designer-skills",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}

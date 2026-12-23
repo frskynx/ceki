@@ -1,17 +1,21 @@
 # Progress milestone
 
+## Web v1 (arsip)
+
+M0–M7 selesai dan dibekukan di branch `web-v1` (tag `v1.0-web`). Tidak dikerjakan lagi di branch `mobile`.
+
 | Milestone | Status | Catatan |
 |---|---|---|
-| M0 — Scaffold | Selesai | Typecheck, lint, test, build lulus; dev dan `npm start` menyajikan placeholder di loopback. |
-| M1 — Logika inti murni, kartu dan combo | Selesai | 106 test lulus; seluruh contoh M1 diuji, termasuk grouping 9 kartu <50 ms. Typecheck dan lint lulus. |
-| M2 — Mesin match dan game | Selesai | Engine/reducer/views, Fixture C, simulasi 200 game, dan test Explosion setelah pickup Discard tepat 5 kartu untuk 3/4 pemain. Typecheck, lint, 167 test, dan build lulus. |
-| M3 — Penyimpanan, server, ruang tunggu, host, SSE | Selesai | Store atomik/pemulihan/arsip, API lengkap, lobby/host/SSE; typecheck, lint, 167 test, dan build lulus. |
-| M4 — UI dasar dan ruang tunggu | Selesai | Ruang tunggu (host + 3 pemain, tandai siap, host mulai) diverifikasi di browser Chromium; smoke lobby lulus. Typecheck, lint, 203 test, build lulus. |
-| M5 — UI meja permainan inti | Selesai | Meja, Hand (reorder drag + keyboard Alt+Panah), Table, Discard, Deck, giliran, Ambil dari Deck/Discard, Turunkan (Seri), Tarik kembali, Buang, dan pesan error combo diverifikasi di browser; viewport 1280. Typecheck, lint, 203 test, build lulus. |
-| M6 — UI Ceki, hasil, host saat AFK, akhir game | Selesai | Satu game penuh dengan satu AFK (Citra terputus → host Lepas + Klaim kursi) sampai layar akhir dan kembali ke ruang tunggu, plus Lewati giliran dan Match berikutnya, diverifikasi di browser; layar hasil/peringkat, Hand akhir, dan pemenang tampil benar. Typecheck, lint, 203 test, build lulus. |
-| M7 — Konsistensi, polish, smoke end-to-end | Selesai | Konsol browser 0 error; viewport 1280 dan 390 dicek; typecheck, lint, 203 test (termasuk smoke 3 klien sampai pemenang), build, dan offline check lulus. `CEKI_BIND_HOST` membatasi bind ke IPv4 spesifik (default loopback). Domain publik masih urusan pemilik. |
+| M0–M7 — Web v1 | Selesai (arsip) | Scaffold, logika inti, engine, server/ruang tunggu/host/SSE, UI meja, hasil, dan smoke end-to-end lulus di `web-v1`. |
 
-## Verifikasi browser 2026-12-17 (sesi agen, Playwright CLI)
+## Mobile v2 (branch `mobile`)
 
-- Semua butir di atas dijalankan di Chromium sungguhan (klik/snapshot/screenshot): ruang tunggu, meja, reorder Hand (drag + keyboard Alt+Panah), AFK (Lepas + Klaim kursi, Lewati giliran), dan satu game penuh dari ruang tunggu sampai layar akhir lalu kembali ke ruang tunggu.
-- `fixtures/` sempat hilang dari working tree sehingga typecheck/test sempat gagal; dipulihkan dari HEAD atas izin pemilik, lalu `typecheck`, `lint`, 203 test, `build`, dan offline check hijau.
+Status: belum ada kode yang dimulai. Pemecahan dokumen desain ke `docs/mobile/*` selesai pada sesi ini (DESIGN, FLOWS, ARCHITECTURE, UI_GAPS, EXPERIMENTS, README; STACK sudah ada) dan `PRD.md` v2 ditulis ulang.
+
+| Milestone | Status | Catatan |
+|---|---|---|
+| M8 — Monorepo + engine v2 murni | Belum mulai | Amandemen aturan, Jago manual, pending privat, `lay_down`, deck-end, bot, test/simulasi. |
+| M9 — Server v2 + SQLite + auth + room hostless + riwayat | Belum mulai | Fastify 5/Node 24, `node:sqlite` WAL, Google/tamu, kode room, timer/bot/takeover, API riwayat, SSE, siap deploy. |
+| M10 — Mobile shell/auth/menu/room/ruang tunggu/pengaturan | Belum mulai | Expo, auth Google/tamu, menu, Custom Room, ruang tunggu, pengaturan, APK pertama lewat CI. |
+| M11 — Meja v0.5 + Turunkan langsung + Sheet Susun + timer/bot/reconnect | Belum mulai | Meja v0.5, Jago manual, Sheet Susun, `lay_down`, timeout, bot, overlay ambil alih, reconnect. |
+| M12 — Hasil + riwayat + Lawan AI + polish/a11y + rilis APK + deploy | Belum mulai | Hasil dua tab, riwayat ber-pemenang, AI Easy lokal, polish aksesibilitas, APK GitHub Release, verifikasi deploy. |

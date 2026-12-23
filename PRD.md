@@ -1,784 +1,271 @@
-# PRD: Ceki
+# PRD: Ceki Mobile v2
 
-Versi 1.0 • 2026-11-30 • Eksekutor: agentic AI (coding agent)
+Versi 2.0 • 2026-12-23 • Branch `mobile`
 
-## 0. Cara membaca dokumen ini
-
-- Dokumen ini berisi keputusan final. Hal yang tidak dibahas: pilih opsi paling sederhana yang tidak melanggar PRD, lalu tulis satu baris di `DECISIONS.md`.
-- Dokumen pendamping: `STYLE.md` (batas visual), `AGENTS.md` (aturan kerja agent), `WORKFLOW.md` (panduan pemilik, bukan untuk agent). Agent membuat dan merawat `DECISIONS.md` dan `PROGRESS.md`.
-- Penanda: **Wajib** (harus ada agar milestone dianggap selesai), **Sebaiknya** (dikerjakan bila tidak mengganggu yang Wajib; jika ditunda, tulis di laporan akhir), **Nanti** (tidak boleh dibangun di v1). Butir tanpa penanda berarti Wajib.
-- "Ceki" hanya nama kerja. Nama itu disimpan di satu konstanta `APP_NAME`.
-- `Ceki.md` (aturan permainan versi 3.0 milik pemilik) hanya latar belakang. Jika berbeda dengan PRD, PRD menang. Perbedaan utama:
-  1. Tidak ada istilah "Seri mati". Seri selalu boleh diturunkan. Hanya Reel yang butuh Seri aktif.
-  2. Status Ceki diumumkan server. Tidak ada klaim Ceki, "lupa announce", atau penalti klaim palsu.
-  3. Gap bukan Jago.
-  4. Combo di Table masih bisa diubah selama turn berjalan, dan final setelah Discard.
-  5. Saat Explosion, pemain lain mendapat 0 di match itu.
-- Semua kalimat "harus" dan "tidak boleh" di dokumen ini diuji, baik oleh test otomatis maupun oleh cek manual pemilik.
+Status: PRD aktif untuk produk mobile v2. PRD ini, `STYLE.md`, dan `AGENTS.md` di branch `mobile` adalah dokumen v2; dokumen web v1 versi lama diarsipkan di branch `web-v1` (tag `v1.0-web`).
+Dokumen ini mengatur produk dan acceptance criteria. Aturan domain: `RULES_V2.md`. Visual: `docs/mobile/DESIGN.md`. Teknis: `docs/mobile/ARCHITECTURE.md`.
 
 ## 1. Ringkasan
 
-Ceki adalah aplikasi web yang dijalankan di laptop pemilik untuk memainkan permainan kartu Ceki (3 sampai 4 pemain, 1 deck 52 kartu) bersama teman. Tiap pemain memakai perangkat sendiri. Server memegang deck dan hand semua pemain, menjadi wasit aturan, dan menghitung skor. Pemilik adalah host dan ikut bermain.
+Ceki Mobile v2 adalah aplikasi Android native (React Native + Expo, portrait) untuk memainkan Ceki 3–4 pemain bersama teman. Server Fastify 5/Node 24 di Oracle Cloud Always Free ARM VM memegang deck, Hand semua pemain, aturan, timer, dan skor; data di SQLite lokal (`node:sqlite`, WAL). Pemain masuk lewat HTTPS (Cloudflare Tunnel/Caddy).
 
 Masalah yang diselesaikan:
 
-1. Aturan Ceki rumit (Jago, Seri aktif, Trap, Overtaken). Skor dan Overtaken yang dihitung manual rawan sengketa.
-2. Bermain tanpa kartu fisik menuntut hand setiap pemain tersembunyi dari pemain lain.
-3. Pemain bisa AFK atau terputus di tengah game. Harus ada cara melanjutkan permainan tanpa otomatisasi yang mengubah jalannya permainan.
-4. Pemilik masih menyetel aturan. Semua angka aturan harus ada di satu tempat, dan skor harus bisa dihitung ulang dari log.
+1. Aturan Ceki rumit (Jago, Seri aktif, Trap, Overtaken); skor dan Overtaken dihitung sistem dari log event.
+2. Hand pemain harus tersembunyi; server menjadi wasit dan hanya mengirim view milik sesi.
+3. Pemain bisa AFK/terputus; pengganti tanpa host: timer 90 detik, aksi otomatis, bot, dan kode ambil alih.
+4. Riwayat hasil harus bisa dilihat per identitas (Google atau tamu) tanpa menyimpan total skor.
 
-Posisi aplikasi: bukan layanan publik. Satu game pada satu waktu, tanpa akun, tanpa bot. Teman masuk lewat tunnel yang dijalankan pemilik di luar aplikasi.
+Posisi: maksimal satu room aktif global, 3–4 pemain, tanpa host. Biaya hosting 0. Distribusi lewat APK GitHub Releases.
 
-## 2. Non-goals v1
+## 2. Otoritas & cara baca
 
-Tidak dibangun dan tidak dibuatkan placeholder UI-nya:
+Urutan otoritas: keputusan pemilik terbaru (chat) > `RULES_V2.md` (aturan domain) > `docs/mobile/DESIGN.md`, `FLOWS.md`, `ARCHITECTURE.md` (visual, alur, teknis) > `PRD.md` (dokumen ini) > `STYLE.md` > `AGENTS.md`. Dokumen web v1 lama diarsipkan di `web-v1`/`v1.0-web`.
 
-- Bot atau pemain komputer.
-- Lebih dari satu room atau satu game pada waktu yang sama.
-- Login, akun, OAuth, atau pendaftaran.
-- Mengelola, menjalankan, atau mengonfigurasi cloudflared atau tunnel apa pun.
-- Penonton (pengunjung tanpa kursi).
-- Chat, emoji reaksi, suara.
-- Timer giliran, giliran otomatis, status "away" otomatis, atau aksi otomatis lain untuk pemain AFK.
-- Kick pemain di tengah game, pemindahan host, atau undo.
-- Hint Jago, hint combo, peringatan Explosion, penyusunan atau pengelompokan Hand otomatis.
-- Input skor manual atau koreksi skor manual.
-- Antarmuka riwayat game atau replay.
-- Lebih dari 4 pemain, varian aturan lain, atau konfigurasi aturan lewat UI.
-- Pengiriman data ke luar komputer pemilik (telemetry, analytics, font atau skrip dari CDN).
-- Desain mobile-first. Layar sempit tidak dijamin di v1 (lihat bagian 9).
-
-## 3. Alur penggunaan utama
-
-Skenario nyata, 4 pemain: pemilik dan tiga teman.
-
-1. **[Di luar aplikasi]** Pemilik menjalankan server dengan `CEKI_BIND_HOST=172.21.0.1 npm start` pada setup saat ini. `172.21.0.1` adalah gateway host untuk Docker network NPM `thanos-network`; bila gateway berubah, pemilik memakai alamat gateway aktual. Konsol mencetak URL host: `http://172.21.0.1:8787/?host=<kunci>`.
-2. **[Di luar aplikasi]** Proxy host NPM untuk `ceki.thanosproject.web.id` meneruskan HTTP ke gateway host yang sama pada port 8787. Cloudflared tetap diarahkan ke NPM. Pemilik mengirim `https://ceki.thanosproject.web.id/` (tanpa kunci host) ke tiga teman; mereka cukup membuka domain itu. Tidak ada login, jadi siapa pun yang mengetahui domain dapat mencoba bergabung.
-3. **[Di dalam]** Pemilik membuka URL host. Aplikasi menandai sesinya sebagai host. Pemilik mengisi nama dan masuk ruang tunggu.
-4. **[Di dalam]** Tiga teman membuka URL tunnel, mengisi nama, dan masuk ruang tunggu. Masing-masing menekan Siap. Pemilik juga menekan Siap.
-5. **[Di dalam]** Pemilik menekan Mulai. Server mengocok deck dan membagi 7 kartu per pemain. Pemain pertama di kursi 0 mulai.
-6. **[Di dalam]** Pada gilirannya, pemain mengambil 1 kartu dari Deck, atau dari Discard bila punya Jago yang cocok. Pemain menurunkan combo ke Table bila mau, lalu membuang 1 kartu. Giliran berpindah searah urutan kursi.
-7. **[Di dalam]** Server mengumumkan status Ceki seorang pemain ke semua pemain secara otomatis. Pemain lain bisa menyesuaikan kartu yang dibuang.
-8. **[Di dalam]** Seorang teman terputus saat gilirannya. Pemilik melihat status "terputus" di kursi itu, menunggu sebentar, lalu memilih Lewati giliran. Jika teman itu ganti perangkat, pemilik memilih Lepas kursi dan teman itu mengklaim kursinya dari sesi baru.
-9. **[Di dalam]** Match berakhir. Semua pemain melihat layar hasil: penyebab match, hand semua pemain, rincian skor, dan peringkat. Pemilik menekan Match berikutnya.
-10. **[Di dalam]** Match berulang sampai seorang pemain mencapai total 100 atau lebih. Layar akhir menampilkan pemenang. Pemilik menekan Kembali ke ruang tunggu.
-11. **[Di luar aplikasi]** Pemilik menghentikan server dan tunnel.
-
-## 4. Glosarium
-
-Istilah milik pemilik, dengan penyesuaian di PRD ini.
-
-| Istilah | Arti |
-|---|---|
-| Match | Satu ronde permainan dari pembagian kartu sampai salah satu syarat akhir match terpenuhi. |
-| Game | Rangkaian match sampai seorang pemain mencapai total 100 atau lebih, atau host membatalkan. |
-| Seri | 3 kartu atau lebih, satu simbol, berurutan. Angka berurutan 2 sampai 10, atau tepat J-Q-K. Ace tidak bisa ada di Seri. |
-| Reel | 3 atau 4 kartu bernilai sama, simbol berbeda semua. |
-| 4 Ace | Reel A♠ A♥ A♦ A♣. Reel khusus: boleh diturunkan tanpa Seri aktif dan mengaktifkan Seri setelah diturunkan. |
-| Jago | Dua kartu di Hand yang membentuk calon combo: dua kartu berurutan satu simbol, atau dua kartu bernilai sama. Syarat mengambil dari Discard. Gap bukan Jago. |
-| Hand | Kartu di tangan pemain. Tersembunyi dari pemain lain. |
-| Table | Combo yang sudah diturunkan, terbuka untuk semua pemain. |
-| Discard | Tumpukan kartu buangan, terbuka seluruhnya, urutan penting. Kartu paling atas adalah yang terakhir dibuang. |
-| Deck | Kartu tersisa yang belum diambil, tersembunyi. |
-| Seri aktif | Kondisi pemain punya minimal 1 Seri di Table atau 4 Ace di Table. Syarat menurunkan atau mengambil Reel. Seri atau 4 Ace yang masih di Hand tidak mengaktifkan. |
-| Ceki | Status pemain yang Hand-nya tinggal menunggu satu kartu untuk menjadi combo semua kecuali 1 kartu Finisher. Diumumkan otomatis oleh server. |
-| Finisher | Kartu yang dibuang pemain Ceki pada saat Hand-nya menjadi combo semua. Menutup match. |
-| Trap | Kejadian pemain membuang kartu yang dicari pemain Ceki di giliran berikutnya, dan pemain Ceki itu mengambilnya. Pembuang kena penalti. |
-| Explosion | Hand melebihi batas (7 untuk 4 pemain, 9 untuk 3 pemain) setelah lay down dan Discard. Mengakhiri match. |
-| Overtaken | Skor pemain A disalip pemain B sehingga skor A kembali ke 0 (aturan lengkap di 6.11). |
-| Unmatched | Kartu di Hand saat match berakhir yang tidak termasuk combo. |
-| Lay down | Menurunkan combo dari Hand ke Table. |
-| Host | Sesi yang memegang wewenang mengelola ruang dan game. Pemilik. |
-| Kursi | Posisi pemain di game, bernomor 0 sampai jumlah pemain dikurangi 1, searah jarum jam. |
-| Ruang tunggu | Layar tempat pemain berkumpul sebelum game. |
-
-Istilah "Seri mati" di `Ceki.md` tidak dipakai. Yang ada adalah Reel yang tidak boleh diturunkan karena Seri belum aktif.
-
-## 5. Data model
-
-### 5.1 Kartu
-
-- Kartu punya `rank` dan `suit`. Rank: `A 2 3 4 5 6 7 8 9 10 J Q K`. Suit: `s` (♠), `h` (♥), `d` (♦), `c` (♣).
-- Id kanonik kartu adalah rank huruf besar digabung suit huruf kecil: `As`, `10h`, `Kd`. Id adalah identitas kartu. Deck berisi 52 id unik.
-- Kelas nilai: angka (2 sampai 10), huruf (J, Q, K), ace (A).
-- Urutan kanonik untuk tampilan dan penyimpanan: suit `s h d c`, lalu rank `A 2 ... 10 J Q K`. Combo disimpan terurut: Seri naik menurut rank, Reel menurut urutan suit.
-
-### 5.2 Konstanta aturan
-
-Semua angka aturan hidup di `src/shared/constants.ts`. Fungsi engine menerima objek `rules` (default dari konstanta), sehingga test bisa menimpa nilai, misalnya `TARGET_SCORE = 10`. Tidak boleh ada angka aturan di tempat lain.
-
-| Konstanta | Nilai |
-|---|---|
-| `TARGET_SCORE` | 100 |
-| `MIN_PLAYERS`, `MAX_PLAYERS` | 3, 4 |
-| `HAND_LIMIT` | 3 pemain: 9, 4 pemain: 7. Juga jumlah kartu awal per pemain. |
-| `COMBO_POINTS` | angka 1, huruf 2, ace 3 |
-| `FINISHER_POINTS` | angka 5, huruf 10, ace 15 |
-| `UNMATCHED_POINTS` | angka -1, huruf -2, ace -3 |
-| `TRAP_POINTS` | angka -5, huruf -10, ace -15 |
-| `EXPLOSION_PENALTY` | -25 |
-| `NAME_MAX` | 20 |
-| `LOBBY_DISCONNECT_MS` | 30000 |
-| `SSE_HEARTBEAT_MS` | 15000 |
-| `SESSION_COOKIE` | `ceki_sid` |
-| `SESSION_MAX_AGE_DAYS` | 30 |
-| `DEFAULT_PORT` | 8787 |
-| `BODY_LIMIT_BYTES` | 16384 |
-
-### 5.3 Game dan log event
-
-Satu game disimpan sebagai satu file JSON: `<dataDir>/current.json`.
-
-```
-{
-  "schemaVersion": 1,
-  "gameId": "<uuid>",
-  "createdAt": "<ISO>",
-  "players": [ { "seat": 0, "playerId": "<8 hex>", "sessionId": "<32 hex>", "name": "..." } ],
-  "events": [ { "type": "...", "at": "<ISO>", ... } ]
-}
-```
-
-Event adalah satu-satunya sumber kebenaran. Seluruh state, skor, status Ceki, Trap, Overtaken, dan akhir match diturunkan dengan reducer murni dari `events`. Skor tidak disimpan sebagai total.
-
-| Event | Isi | Dibuat oleh |
+| Dokumen | Isi | Menang untuk |
 |---|---|---|
-| `match_started` | `matchIndex` (mulai 1), `starterSeat`, `deck` (urutan 52 id, kartu teratas di indeks 0) | server saat game mulai dan saat host memulai match berikutnya |
-| `drew_from_deck` | `seat` | pemain |
-| `drew_from_discard` | `seat`, `target` | pemain |
-| `table_set` | `seat`, `groups` (array array id) | pemain |
-| `discarded` | `seat`, `card` | pemain |
-| `turn_skipped` | `seat` | host |
-| `seat_released` | `seat` | host |
-| `seat_claimed` | `seat`, `sessionId`, `playerId` | sesi baru |
-| `game_cancelled` | tanpa isi | host |
-
-Header `players` menggantikan event `game_started`. Pembagian kartu tidak punya event sendiri: `match_started` memuat urutan deck, dan reducer membagi dari deck itu (kursi 0 menerima kartu pertama sampai kartu ke-limit, dan seterusnya per kursi berurutan, blok per pemain).
-
-Awal match yang tidak ditulis eksplisit tetapi diturunkan: akhir match (Explosion, Ceki win, Deck habis), Trap, status Ceki, skor, Overtaken, akhir game.
-
-### 5.4 State turunan
-
-- **Match:** `matchIndex`, `deck` (sisa), `discard` (bawah ke atas), `hands[seat]`, `table[seat]` (combo final), `pending` (`{seat, groups}` atau null), `turn` (`number` mulai 1 per match, `seat`, `phase`: `draw` atau `arrange`, `take`: null atau `{target, pairs}` dengan `pairs` himpunan pasangan Jago yang valid dari Hand awal turn), `status` (`running` atau `ended`), `endReason` (`ceki`, `explosion`, `deck_empty`), `endSeat`, `finisher`, `traps` (daftar `{makerSeat, card}`), `ceki[seat]` (boolean).
-- **Game:** `status` (`active`, `finished`, `cancelled`), `matches[]` (hasil per match: `deltas[seat]`, rincian, penyebab), `totals[seat]`, `reachedAt[seat]` (indeks match terakhir ketika total pemain itu berubah, mulai 0), `totalsPrev[seat]` (total sebelum match terakhir), `overtaken[]` (daftar pemain yang direset di match terakhir), `winnerSeat`.
-- **Kursi:** `seat`, `playerId`, `sessionId`, `name`, `released` (boolean).
-
-Himpunan kartu yang dicari pemain Ceki (K) dan himpunan pasangan Jago hanya hidup di server. Keduanya tidak pernah dikirim ke klien.
-
-### 5.5 Ruang tunggu (hanya di memori, tidak disimpan)
-
-`players`: daftar `{playerId, sessionId, name, ready, connected, disconnectedAt}`. `hostSessionId`: sesi host atau null. `phase`: `lobby` atau `in_game`. Kunci host dibuat acak saat server start dan hanya hidup di memori.
-
-### 5.6 Identitas
-
-- `sessionId`: 128 bit acak (32 hex), dibuat server, disimpan di cookie `ceki_sid` (HttpOnly, SameSite=Lax, Path=/, Max-Age 30 hari). Rahasia: tidak boleh muncul di view yang dikirim ke klien. Satu sesi sama dengan satu pemain.
-- `playerId`: 8 hex acak, publik. Dipakai di view dan sebagai target aksi host.
-- Nama: setelah trim 1 sampai 20 karakter, tanpa karakter kontrol, unik tanpa membedakan huruf besar dan kecil di antara pemain yang sedang ada.
-
-### 5.7 Aturan integritas
-
-- Setelah event apa pun, setiap kartu dari 52 kartu ada tepat di satu tempat: Deck, Discard, salah satu Hand, salah satu Table final, atau pending. Test properti wajib memeriksanya (6.5).
-- Event yang tidak valid terhadap state tidak pernah ditulis ke log.
-- Log yang gagal divalidasi saat dimuat dianggap rusak (lihat F12).
-
-### 5.8 Menghapus, mengarsipkan, default
-
-- Aplikasi tidak pernah menghapus file data. Game yang selesai atau dibatalkan dipindah (rename atomik) ke `<dataDir>/archive/<gameId>.json`.
-- Direktori data: env `TCEKI_DATA_DIR`, default `./data`. Direktori dibuat bila belum ada.
-- Pemain yang keluar dari ruang tunggu langsung hilang dari daftar. Kursi di game tidak pernah dihapus, hanya dilepas (`seat_released`).
-
-## 6. Aturan domain
-
-Setiap aturan punya modul sendiri di `src/engine/`. Modul itu murni (tanpa I/O, tanpa UI, tanpa Fastify, tanpa React). Notasi kartu di contoh memakai simbol untuk dibaca manusia. Test memakai id kanonik.
-
-### 6.1 Notasi kartu dan normalisasi
-
-**Aturan.** `parseCard(text)` mengubah teks menjadi id kanonik. Ia memangkas spasi di tepi, tidak membedakan huruf besar kecil, dan menerima simbol suit ♠ ♥ ♦ ♣ sebagai ganti `s h d c`. Rank yang diterima hanya `A 2 3 4 5 6 7 8 9 10 J Q K`. Hasil selalu id kanonik. `buildDeck()` menghasilkan 52 id unik.
-
-**Benar.** `" 10H "` menjadi `10h`. `kd` menjadi `Kd`. `a♠` menjadi `As`. `10♥` menjadi `10h`.
-
-**Salah.** `1h`, `11s`, `10`, `h`, teks kosong, `AA`, `10x`, `Q`, `0s`, `T♠`, `Kdd`, `10 h` (spasi di tengah).
-
-**Input tidak valid.** `parseCard` mengembalikan error bertipe `invalid_card` (bukan melempar exception mentah). API menolak kartu tidak dikenal dengan kode `invalid_card`. Id kartu di API harus sudah kanonik. Id non-kanonik (misal `kd`) ditolak, bukan dinormalisasi diam-diam.
-
-**Test wajib.** Tabel benar dan salah di atas. `buildDeck` punya 52 id unik dan 13 per suit. Round trip `parseCard(format(card))`.
-
-### 6.2 Combo
-
-**Aturan.** `classifyCombo(cards)` mengembalikan `{kind: 'seri'}`, `{kind: 'reel'}`, `{kind: 'reel', fourAce: true}`, atau `null`. Urutan kartu masukan bebas.
-
-- Seri: minimal 3 kartu, satu suit, berurutan penuh tanpa gap dalam salah satu kelompok: angka 2,3,...,10 (panjang 3 sampai 9), atau tepat J,Q,K (panjang 3). Kelompok tidak bergabung. Ace tidak boleh ada di Seri.
-- Reel: 3 atau 4 kartu, rank sama, semua suit berbeda. Ace boleh. 4 Ace adalah Reel dengan `fourAce: true`.
-- Kartu duplikat, kartu tidak dikenal, atau kurang dari 3 kartu menghasilkan `null`.
-
-**Benar.** 2♠3♠4♠. 5♥6♥7♥8♥9♥10♥. 2♣ sampai 10♣ (9 kartu). J♦Q♦K♦. 6♠6♥6♦. Q♠Q♥Q♦Q♣. A♠A♥A♦ (Reel 3 Ace). A♠A♥A♦A♣ (4 Ace).
-
-**Salah.** 9♠10♠J♠ (angka tercampur huruf). 10♥J♥Q♥. Q♥K♥ (2 kartu). K♣A♣. A♠2♠3♠. 3♠4♥5♠ (suit campur). 4♠6♠7♠ (gap). Q♥K♥A♥. 5♠5♥ (2 kartu). 5♠5♠5♥ (suit ganda). Reel 5 kartu.
-
-**Input tidak valid.** Engine mengembalikan `null`. API menolak group dengan kode `invalid_combo`.
-
-**Test wajib.** Semua contoh di atas. Urutan masukan diacak menghasilkan hasil sama. Panjang Seri angka 9 valid dan 10 mustahil.
-
-### 6.3 Seri aktif
-
-**Aturan.** Pemain Seri aktif jika Table-nya memuat minimal 1 Seri atau 4 Ace. Dua konteks:
-
-- **Table final:** combo yang sudah final. Dipakai untuk syarat mengambil Reel dari Discard (dihitung dari awal turn), untuk status Ceki, dan untuk pengelompokan Hand akhir.
-- **Table kerja:** Table final ditambah combo pending turn ini. Dipakai untuk memvalidasi `table_set`.
-
-Reel selain 4 Ace hanya boleh ada di Table jika Seri aktif pada Table kerja. 4 Ace boleh diturunkan kapan saja. Seri atau 4 Ace di Hand tidak mengaktifkan apa pun.
-
-**Benar.** Table kosong, `table_set` `[[2♠,3♠,4♠],[7♠,7♥,7♦]]` diterima. Table kosong, `[[A♠,A♥,A♦,A♣]]` diterima. Table punya Seri, `[[7♠,7♥,7♦]]` diterima.
-
-**Salah.** Table kosong, `[[7♠,7♥,7♦]]` ditolak (`reel_needs_seri`). Table kosong, `[[A♠,A♥,A♦]]` ditolak (Reel 3 Ace tidak punya privilege 4 Ace).
-
-**Input tidak valid.** Kode `reel_needs_seri`; state tidak berubah.
-
-**Test wajib.** Contoh di atas. Seri di Hand tidak memberi akses ke Reel. Seri yang dibongkar kembali ke Hand dalam `table_set` yang sama dengan Reel membuat seluruh `table_set` ditolak.
-
-### 6.4 Jago dan target dari Discard
-
-**Aturan.**
-
-- Pasangan Jago adalah dua kartu di Hand. Dua jenis:
-  - Pasangan Seri: satu suit, rank bersebelahan dalam satu kelompok (angka atau huruf).
-  - Pasangan Reel: rank sama, suit berbeda.
-- Sebuah kartu T melengkapi pasangan jika: untuk pasangan Seri, T satu suit dengan rank tepat di bawah rank terendah atau tepat di atas rank tertinggi pasangan itu, dalam kelompok yang sama; untuk pasangan Reel, T berank sama dengan suit yang belum dipakai pasangan.
-- Target T dari Discard valid untuk pemain jika semua syarat ini terpenuhi:
-  1. `turn.number` lebih besar dari jumlah pemain (setelah 1 putaran penuh; giliran yang dilewati host dihitung).
-  2. T ada di Discard.
-  3. Ada pasangan Jago di Hand awal turn (sebelum Draw) yang dilengkapi T.
-  4. Jika T melengkapi pasangan Reel saja (tidak ada pasangan Seri yang dilengkapi T): pemain Seri aktif pada Table final awal turn. Pengecualian: T adalah Ace dan Hand awal turn memuat 3 Ace lain (Ace ke-4); pengecualian ini tidak butuh Seri aktif.
-- Mengambil T berarti mengambil T dan semua kartu di atasnya di Discard. Semuanya masuk Hand.
-- Ace ke-2 tidak pernah bisa diambil dari Discard (tidak ada pasangan). Ace ke-3 mengikuti aturan Reel biasa. Ace ke-4 memakai pengecualian di atas.
-
-**Benar.**
-- Hand 5♠6♠, target 4♠ atau 7♠.
-- Hand J♥Q♥, target K♥ (10♥ tidak). Hand Q♥K♥, target J♥.
-- Hand 2♠3♠, target 4♠ (tidak ada 1♠). Hand 9♠10♠, target 8♠ (J♠ tidak).
-- Hand 3♠5♠6♠, target 4♠ (pasangan 5♠6♠) atau 7♠.
-- Hand 8♠8♥, target 8♦ atau 8♣, hanya jika Seri aktif.
-- Hand A♠A♥A♦, target A♣, tanpa Seri aktif.
-- Discard dari bawah ke atas: 9♦, 4♠, 7♠, 2♣. Hand 5♠6♠. Target 4♠ mengambil 4♠, 7♠, 2♣.
-
-**Salah.**
-- Hand 3♠5♠, target 4♠ (gap bukan Jago).
-- Hand 3♠5♠6♠, target 2♠ (tidak ada pasangan yang dilengkapi 2♠).
-- Hand A♠A♥, target A♦ tanpa Seri aktif.
-- Hand A♠, target A♥ (tidak ada pasangan).
-- Hand 10♠J♠ bukan pasangan Seri.
-- Setiap target di turn 1 sampai turn jumlah pemain.
-
-**Input tidak valid.** Target tidak ada di Discard: `unknown_target`. Sebelum 1 putaran: `too_early`. Tidak ada pasangan: `no_jago`. Reel tanpa Seri aktif: `reel_needs_seri`. Semua error tidak mengubah state.
-
-**Test wajib.** Setiap contoh di atas, ditambah: 3 kartu bernilai sama di Hand dan target kartu ke-4 non-Ace butuh Seri aktif. Pengambilan memotong Discard dengan benar. Pasangan Jago dihitung dari Hand awal turn, bukan dari kartu yang baru diambil.
-
-### 6.5 Lay down, area kerja, dan penguncian
-
-**Aturan.**
-
-- Setelah Draw, pemain berada di fase `arrange`. Aksi `table_set(groups)` mengatur combo pending. `groups` adalah daftar array id kartu. Setiap group harus combo valid (6.2). Semua kartu harus berasal dari Hand saat ini atau dari pending saat ini. Reel harus lolos 6.3. Hasilnya: pending menjadi `groups`, dan Hand menjadi sisa kartu. `table_set` boleh diulang sebanyak yang pemain mau. `groups = []` mengembalikan semua kartu pending ke Hand.
-- Selama belum Discard, combo pending boleh ditambah, dibongkar, dan ditarik kembali ke Hand. Combo di Table final dari turn sebelumnya tidak bisa diubah oleh siapa pun.
-- Pending tampil ke semua pemain langsung, dan menjadi final saat Discard.
-- **Penguncian (turn yang mengambil dari Discard).** Saat Discard, target T harus berada di salah satu group pending, dan group itu harus memuat kedua kartu dari minimal satu pasangan Jago yang dihitung dari Hand awal turn untuk T. Kartu lain, termasuk kartu di atas target yang ikut terambil, bebas diatur. Jika syarat gagal, Discard ditolak dengan `lock_violated` dan state tidak berubah. Syarat ini selalu bisa dipenuhi oleh pemain, jadi tidak membuat deadlock.
-- Turn yang mengambil dari Deck tidak punya penguncian.
-- Kartu yang tidak diturunkan tetap di Hand selama jumlahnya lolos batas (6.6).
-
-**Benar.** Hand awal 3♠5♠6♠ dan kartu lain. Discard (bawah ke atas): 4♠, 7♠. Pemain mengambil target 4♠. Hand sekarang memuat 3♠4♠5♠6♠7♠. Susunan yang diterima:
-- `[[3♠,4♠,5♠,6♠,7♠]]`.
-- `[[4♠,5♠,6♠]]`, 3♠ dan 7♠ tetap di Hand.
-- `[[4♠,5♠,6♠,7♠]]`.
-
-**Salah.**
-- `[[3♠,5♠,6♠,7♠]]`: bukan combo valid dan tidak memuat target.
-- `[[5♠,6♠,7♠]]` dengan 4♠ tetap di Hand: Discard ditolak `lock_violated`.
-- `[[4♠,7♠,...]]` yang memisahkan 4♠ dari pasangan 5♠6♠.
-
-**Input tidak valid.** Kartu tidak ada di Hand atau pending: `card_not_available`. Group tidak valid: `invalid_combo`. Reel tanpa Seri aktif: `reel_needs_seri`. Aksi di fase `draw`: `wrong_phase`. Pada semua error, pending sebelumnya tetap.
-
-**Test wajib.** Setiap contoh di atas. `table_set` dua kali berturut-turut dengan susunan berbeda. Setelah Discard, `table_set` yang memakai kartu Table final ditolak. Test properti: setelah event apa pun dalam simulasi, jumlah kartu 52 dan tiap id muncul tepat sekali.
-
-### 6.6 Batas Hand dan Explosion
-
-**Aturan.** Batas Hand: 7 kartu untuk 4 pemain, 9 untuk 3 pemain. Hand yang dihitung hanya kartu di tangan (tidak termasuk Table final dan pending). Batas dicek sekali, tepat setelah Discard. Jika Hand lebih besar dari batas, terjadi Explosion dan match berakhir. Server tidak memperingatkan, tidak memblokir Discard, dan tidak menandai kartu. Cek Explosion didahulukan dari cek Ceki win.
-
-**Contoh (4 pemain, batas 7).**
-- Draw dari Deck: Hand 8. Discard satu kartu: Hand 7. Aman.
-- Hand 7, ambil target dengan 3 kartu di atasnya (4 kartu masuk): Hand 11. Lay down Seri 3 kartu: Hand 8. Discard: 7. Aman.
-- Hand 7, ambil target dengan 4 kartu di atasnya (5 kartu masuk): Hand 12. Penguncian 6.5 mewajibkan target dan pasangan Jago diturunkan (3 kartu): Hand 9. Discard: 8. Explosion. Menurunkan combo tambahan sampai Hand setelah Discard 7 atau kurang menghindarinya.
-- Pada turn pengambilan Discard, Discard tanpa group yang memenuhi penguncian ditolak `lock_violated` dan tidak pernah sampai ke cek Explosion.
-- Hand 8 setelah Discard karena semua kartu disimpan sebagai combo di Hand (belum diturunkan): Explosion, walaupun semua kartu combo.
-
-**Input tidak valid.** Tidak ada. Explosion bukan error.
-
-**Test wajib.** Empat contoh di atas untuk 4 pemain dan padanannya untuk 3 pemain (batas 9). Explosion mengalahkan Ceki win.
-
-### 6.7 Ceki dan Trap
-
-**Aturan Ceki.**
-
-- Status Ceki dihitung ulang untuk semua pemain setelah setiap turn selesai (setelah Discard) dan saat match dimulai. Status tidak berubah di tengah turn.
-- Pemain Ceki jika ada kartu K dan kartu L sehingga: K bukan anggota Hand pemain dan bukan kartu di Table final siapa pun, L adalah anggota Hand ∪ {K}, dan Hand ∪ {K} tanpa L bisa dibagi habis menjadi combo valid yang disjoint. Reel dalam pembagian itu mengikuti 6.3 terhadap Table final pemain itu (4 Ace selalu boleh).
-- Himpunan semua K valid untuk pemain disebut K(pemain). K(pemain) tidak dikirim ke klien. Klien hanya menerima boolean Ceki per kursi.
-- Pemain dengan Hand kosong tidak dihitung (match sudah berakhir).
-
-**Contoh Ceki.** Table 2♠3♠4♠ (Seri aktif), Hand 7♥ 7♦ 9♣. K = 7♠ atau 7♣ (Reel 7, sisa Finisher 9♣). Jika 7♠ sudah ada di Table pemain mana pun, K = 7♣ saja. Hand 7♥ 9♣ J♦ tidak Ceki. Hand 7♥ 7♦ 9♣ tanpa Seri aktif tidak Ceki.
-
-**Aturan Trap.**
-
-- Pemain P membuang kartu c. Pemain berikutnya N (kursi berikutnya) berstatus Ceki setelah turn P selesai, dan c ada di K(N). Itu Trap potensial.
-- Trap tercatat (`traps`) jika N pada giliran berikutnya mengambil c dari Discard. Mengambil dari Deck, mengambil kartu lain, atau giliran N dilewati host: tidak ada Trap.
-- Penalti Trap dikenakan ke P sesuai kelas c (6.9), apa pun cara match berakhir kecuali Explosion.
-- Hanya pembuang yang tepat sebelum pemain Ceki yang bisa kena Trap.
-
-**Contoh Trap.** 4 pemain. P2 Ceki dengan Table Seri 2♠3♠4♠ dan Hand 7♥ 7♦ 9♣. P1 membuang 7♠ di turn 5. Di turn 6, P2 mengambil 7♠ (turn 6 lebih besar dari 4), menurunkan `[[7♠,7♥,7♦]]`, dan membuang 9♣. Hand P2 kosong, match berakhir karena Ceki win. Finisher 9♣. P1 kena Trap 7♠ (angka: -5).
-
-**Input tidak valid.** Tidak ada aksi pemain untuk Ceki. Tidak ada klaim.
-
-**Test wajib.** Contoh Ceki dan Trap di atas. Ceki dihitung ulang setelah pemain lain menurunkan kartu K ke Table. K tidak pernah muncul di view mana pun. Trap tidak tercatat jika N Draw dari Deck.
-
-### 6.8 Akhir match
-
-**Aturan.** Tiga penyebab. Urutan pengecekan setelah event `discarded`: Explosion, lalu Ceki win. Cek Deck habis dilakukan di awal turn berikutnya.
-
-1. **Explosion:** 6.6.
-2. **Ceki win:** setelah Discard (dan tanpa Explosion), Hand kosong atau seluruh Hand bisa dibagi habis menjadi combo valid disjoint (Reel mengikuti 6.3 terhadap Table final pemain itu, 4 Ace selalu boleh). Kartu yang baru dibuang adalah Finisher. Pemain bisa menahan (hold) dengan membuang kartu lain, sehingga Hand tidak lagi habis terbagi dan match berlanjut.
-3. **Deck habis:** di awal turn pemain, jika Deck kosong dan pemain tidak punya target valid di Discard (6.4, termasuk syarat 1 putaran), match berakhir saat itu tanpa aksi pemain. Jika punya target valid, pemain wajib mengambil dari Discard (tidak bisa Draw dari Deck).
-
-Finisher hanya ada pada Ceki win. Ceki win bisa terjadi saat kartu yang dicari adalah kartu terakhir Deck. Match yang berakhir karena Deck habis tidak punya Finisher.
-
-**Contoh.**
-- 4 pemain, Hand 7♥ 7♦ 9♣ plus Table Seri aktif, mengambil 7♣ dari Deck, menurunkan 7♣7♥7♦, membuang 9♣: Ceki win, Finisher 9♣.
-- Kondisi sama, tetapi pemain tidak menurunkan Reel dan menyimpannya di Hand: Hand 7♣ 7♥ 7♦ 9♣. Membuang 9♣ menyisakan 7♣ 7♥ 7♦ yang habis terbagi: Ceki win. Membuang 7♦ menyisakan 7♣ 7♥ 9♣ yang tidak habis terbagi: match berlanjut (hold).
-- Deck kosong, pemain berikutnya tidak punya Jago untuk satu pun kartu Discard: match berakhir Deck habis.
-
-**Input tidak valid.** Tidak ada.
-
-**Test wajib.** Ketiga penyebab. Explosion mendahului Ceki win. Match tidak berakhir saat Hand habis terbagi sebelum Discard. Siklus Deck kosong dengan pengambilan dari Discard selalu berakhir (setiap pengambilan memindahkan target ke Table, jadi tidak berulang tanpa batas).
-
-### 6.9 Skor match
-
-**Tabel.**
-
-| Kategori | Angka (2 sampai 10) | Huruf (J, Q, K) | Ace |
-|---|---|---|---|
-| Combo (per kartu) | +1 | +2 | +3 |
-| Finisher (sekali) | +5 | +10 | +15 |
-| Unmatched (per kartu) | -1 | -2 | -3 |
-| Trap (sekali, ke pembuang) | -5 | -10 | -15 |
-| Explosion | -25 tetap | | |
-
-**Aturan.**
-
-- Skor match pemain = Combo + Finisher + Unmatched + Trap.
-- Combo = poin semua kartu di Table final pemain ditambah poin kartu Hand yang masuk pengelompokan 6.10.
-- Unmatched = poin negatif kartu Hand yang tidak masuk pengelompokan.
-- Finisher hanya untuk pemenang Ceki win, dihitung dari kartu Finisher.
-- Trap hanya untuk pemain yang menjadi pembuang pada Trap yang tercatat.
-- **Ceki win dan Deck habis:** semua pemain dihitung dengan rumus di atas.
-- **Explosion:** pelaku tepat -25. Pemain lain tepat 0. Combo, Unmatched, dan Trap tidak dihitung untuk siapa pun.
-- Skor match tidak pernah disimpan. Selalu dihitung ulang dari log.
-
-**Contoh (4 pemain, Ceki win oleh kursi 1, Trap oleh kursi 0 dengan 7♠).**
-
-| Kursi | Rincian | Skor match |
-|---|---|---|
-| 0 | Table Seri J♠Q♠K♠ (+6), Hand 9♠ 10♥ (-2), Trap 7♠ (-5) | -1 |
-| 1 (pemenang) | Table Seri 2♠3♠4♠ (+3), Reel 7♠7♥7♦ (+3), Finisher 9♣ (+5) | +11 |
-| 2 | Hand 3♥ 5♦ K♣ 2♦ tidak ada combo (-1 -1 -2 -1) | -5 |
-| 3 | Table Seri 8♥9♥10♥ (+3), Hand 4♣5♣6♣ terkelompok (+3), A♦ (-3) | +3 |
-
-**Contoh Explosion.** Kursi 2 Explosion. Kursi 2: -25. Kursi 0, 1, 3: 0, apa pun isi Table dan Hand mereka.
-
-**Contoh Deck habis.** Skor sama seperti tabel di atas tanpa baris Finisher. Pemilik Trap tetap kena penalti jika Trap tercatat.
-
-**Input tidak valid.** Tidak ada.
-
-**Test wajib.** Contoh tabel di atas persis. Explosion dengan pemain lain berisi combo mahal tetap 0. Perubahan `rules` (misal `FINISHER_POINTS`) mengubah hasil. Skor dari log setelah restart sama dengan skor sebelum restart.
-
-### 6.10 Pengelompokan Hand akhir
-
-**Aturan.** Saat match berakhir (kecuali Explosion), tiap Hand dibagi otomatis oleh server menjadi sekumpulan combo valid yang disjoint dengan jumlah poin kartu tercakup paling besar. Kartu yang tersisa adalah Unmatched. Reel dalam pengelompokan mengikuti 6.3 terhadap Table final pemain itu (4 Ace selalu boleh). Seri di Hand selalu boleh dikelompokkan. Jika ada beberapa pengelompokan dengan jumlah poin tercakup sama, skor tetap sama (pilihan mana pun boleh).
-
-**Contoh.**
-- Hand 4♣5♣6♣ A♦, tanpa Seri aktif: Combo +3, Unmatched -3.
-- Hand 7♠7♥7♦ 2♣, tanpa Seri aktif: tidak ada combo, Unmatched -1 -1 -1 -1 = -4. Dengan Seri aktif: Combo +3, Unmatched -1.
-- Hand 5♠ 5♥ 5♦ 4♠ 6♠ 7♠, Seri aktif: pengelompokan terbaik adalah Seri 4♠5♠6♠7♠ (+4) dengan 5♥ 5♦ Unmatched (-2), total +2. Pengelompokan Reel 5♠5♥5♦ (+3) dengan 4♠ 6♠ 7♠ Unmatched (-3) hanya 0.
-
-**Input tidak valid.** Tidak ada.
-
-**Test wajib.** Contoh di atas. Pengelompokan optimal pada Hand 9 kartu dengan pilihan tumpang tindih (misal 5♠6♠7♠ dan 5♠5♥5♦ yang berbagi 5♠) memilih skor tertinggi. Waktu hitung Hand 9 kartu di bawah 50 ms.
-
-### 6.11 Peringkat, Overtaken, akhir game
-
-**Aturan.** Setelah match berakhir:
-
-1. Hitung `delta[seat]` (skor match, 6.9). `total'[seat] = total[seat] + delta[seat]`.
-2. Perbarui `reachedAt'[seat] = matchIndex` untuk pemain yang `delta` bersih tidak nol. Selain itu `reachedAt` tetap.
-3. **Perbandingan peringkat** `above(x, y)` (x lebih atas dari y) memakai urutan berikut, berhenti pada kriteria pertama yang berbeda:
-   1. total lebih besar,
-   2. `reachedAt` lebih kecil (lebih dulu mencapai skor itu),
-   3. total sebelum match terakhir lebih besar.
-   Jika semuanya sama, `above` salah di kedua arah.
-4. **Overtaken.** Pemain A tersalip pemain B jika: `above(A, B)` benar pada keadaan sebelum match (total, `reachedAt`, dan total sebelumnya di akhir match sebelumnya); `above(B, A)` benar pada keadaan setelah match tanpa reset (`total'`, `reachedAt'`, total sebelum match ini sebagai total sebelumnya); dan `delta[B]` lebih besar dari 0. A yang tersalip oleh minimal satu pemain dan `total'[A]` lebih besar dari 0 direset ke 0 (`reachedAt[A] = matchIndex`). A yang `total'`-nya 0 atau negatif tidak berubah. Reset dievaluasi serentak dari keadaan sebelum reset, tidak berantai, dan A direset sekali walau tersalip banyak pemain.
-5. **Akhir game.** Setelah Overtaken, jika `total` tertinggi sama dengan atau lebih besar dari `TARGET_SCORE`, game selesai dan pemenang adalah pemain dengan peringkat tertinggi (kriteria 1 sampai 3, lalu kursi terkecil bila semua sama).
-6. **Starter match berikutnya:** pemain peringkat tertinggi menurut kriteria 1 sampai 3, lalu kursi terkecil bila semua sama. Match 1 dimulai kursi 0.
-
-**Contoh.**
-- Sebelum match 5: A = 40 (`reachedAt` 2), B = 40 (`reachedAt` 4), jadi A di atas B. Match 5: A -3, B +12. Setelah: A = 37, B = 52. B di atas A, `delta[B]` positif, A positif: A direset ke 0. Hasil A = 0, B = 52.
-- Sebelum: A = 60, B = 50. Match: A Explosion -25, B 0. Setelah: A = 35, B = 50. B di atas A, tetapi `delta[B]` = 0. Tidak ada Overtaken. A tetap 35.
-- Sebelum: A = -10, B = -20. Match: B +30. Setelah: A = -10, B = 10. B menyalip A, tetapi A negatif. A tetap -10.
-- Match 1: semua 0 di awal, kriteria 1 sampai 3 sama untuk semua. Tidak ada Overtaken di match 1.
-- A = 95, B = 90. Match: A +8 menjadi 103, B +25 menjadi 115. B menyalip A, A direset ke 0. B menang (115 lebih besar dari 100).
-
-**Input tidak valid.** Tidak ada.
-
-**Test wajib.** Semua contoh di atas. Tiga pemain tersalip sekaligus. Reset tidak berantai. Dua pemain di atas 100 di match yang sama. Perbandingan peringkat dengan kriteria 2 dan 3.
-
-### 6.12 Wewenang host dan AFK
-
-**Aturan.** Tidak ada aksi otomatis untuk pemain AFK. Tidak ada timer di dalam game. Server menampilkan status terhubung atau terputus per pemain. Seorang pemain terhubung jika sesinya punya minimal 1 koneksi SSE terbuka. Wewenang host (hanya host):
-
-- **Lewati giliran** (`turn_skipped`): hanya pada fase `draw` pemain yang sedang giliran. Tidak ada Draw dan Discard, Hand tidak berubah, `turn.number` bertambah 1, giliran pindah ke kursi berikutnya. Host tidak bisa melewati giliran kursinya sendiri. Jika fase `arrange`, ditolak `skip_wrong_phase`.
-- **Lepas kursi** (`seat_released`): hanya untuk kursi yang terputus. Hand, Table, dan pending tetap. Kursi menunggu diklaim.
-- **Klaim kursi** (`seat_claimed`): sesi yang tidak punya kursi di game dapat mengklaim kursi yang dilepas (nama kursi tidak berubah). Sesi pertama yang mengklaim mendapatkannya.
-- **Batalkan game** (`game_cancelled`): game ditandai batal tanpa pemenang dan diarsipkan.
-- **Match berikutnya** dan **Kembali ke ruang tunggu**.
-- Tidak ada kick di tengah game.
-
-Di ruang tunggu: pemain yang tidak punya koneksi lebih dari `LOBBY_DISCONNECT_MS` dihapus dari daftar otomatis. Host bisa kick kapan saja di ruang tunggu.
-
-**Benar.** Kursi 2 terputus, giliran kursi 2 fase `draw`: host melewati. Kursi 2 terputus, cookie hilang: host melepas kursi, sesi baru mengklaim, lalu melanjutkan di fase yang sama.
-
-**Salah.** Host melewati giliran sendiri. Host melewati saat fase `arrange`. Host melepas kursi yang masih terhubung (`seat_connected`). Sesi yang sudah punya kursi mengklaim kursi lain (`already_seated`).
-
-**Input tidak valid.** Non-host: `not_host`. Kode lain sesuai bagian 8.4.
-
-**Test wajib.** Semua contoh di atas. Dengan jam palsu dimajukan 1 jam di tengah game, tidak ada event yang ditambahkan ke log.
-
-### 6.13 Sesi, nama, ruang tunggu
-
-**Aturan.** Satu cookie sesi sama dengan satu pemain. Beda sesi sama dengan beda pemain. Nama sesuai 5.6. Satu room global. Maksimal 4 pemain. Pemain ke-5 ditolak. Saat game berjalan, sesi tanpa kursi tidak bisa join (hanya bisa mengklaim kursi yang dilepas). Host dipilih lewat kunci (F2) dan tidak harus punya kursi. Urutan kursi mengikuti urutan join di ruang tunggu. Game dimulai oleh host dengan tombol Mulai jika ruang tunggu berisi 3 atau 4 pemain dan semuanya Siap. Setelah game selesai atau dibatalkan, pemain yang masih terhubung kembali ke ruang tunggu dengan status belum Siap.
-
-**Benar.** Nama `Ayu`, `Ayu 🙂`, `<b>x</b>` (ditampilkan sebagai teks literal), nama tepat 20 karakter, `  Budi  ` (menjadi `Budi`).
-
-**Salah.** Nama kosong atau hanya spasi. Nama 21 karakter. Nama `budi` ketika `Budi` sudah ada. Nama berisi karakter kontrol.
-
-**Input tidak valid.** `invalid_name`, `name_taken`, `room_full`, `game_in_progress`.
-
-**Test wajib.** Contoh di atas. Dua join dari sesi yang sama menghasilkan satu pemain. Hapus otomatis setelah 30 detik terputus (jam palsu).
+| `RULES_V2.md` | Aturan domain tanpa host | Aturan permainan dan siklus room |
+| `docs/mobile/DESIGN.md` (turunan aktif; arsip `design/arsip/DESIGN_MOBILE_v0.5.md`) | Spesifikasi visual & komponen | Tampilan, token, interaksi |
+| `docs/mobile/ARCHITECTURE.md` | Skema data, API, auth, deploy | Teknis |
+| `PRD.md` (ini) | Produk dan acceptance criteria | Lingkup dan definisi selesai |
+| `docs/mobile/FLOWS.md`, `UI_GAPS.md`, `EXPERIMENTS.md`, `README.md` | Alur, celah UI, eksperimen, indeks | Pendukung; `EXPERIMENTS.md` menampung fitur Nanti |
+
+Butir yang ditulis sebagai kriteria acceptance bersifat Wajib. Hal yang tidak diatur: pilih opsi paling sederhana yang tidak melanggar dokumen di atas, lalu catat satu baris di `DECISIONS.md`.
+
+## 3. Non-goals v2 / Nanti
+
+Tidak dibangun di v2 dan tidak dibuatkan placeholder UI atau data dummy. Daftar lengkap dan alasan ada di `docs/mobile/EXPERIMENTS.md`.
+
+- Ajukan Banding; pembukaan Deck/Discard setelah match (tab `Discard & Deck`).
+- Auto-sort Hand (termasuk auto-sort di Sheet Susun).
+- Audio, musik, SFX, dan slider audio.
+- Riwayat dummy; rank/Elo; replay.
+- Bot AI Normal/Hard (hanya Easy).
+- Online publik, matchmaking, lebih dari satu room aktif, chat, penonton.
+- Aturan yang bisa dikonfigurasi lewat UI; gabung akun tamu ke Google; pemilih bahasa (UI hanya Indonesia).
+- Play Store, iOS, WebView; database terkelola.
+
+## 4. Alur utama
+
+1. Pasang APK release dari GitHub Releases (sideload), lalu buka aplikasi.
+2. Layar awal: intro dan cek koneksi server. Gagal terhubung tidak memblokir; menu tetap bisa dibuka untuk Lawan AI.
+3. Pilih identitas: Tamu (tanpa akun) atau Masuk dengan Google (daftar otomatis saat login pertama). Sesi disimpan di secure store.
+4. Menu: Lawan AI, Custom Room, Riwayat, Pengaturan. Tidak ada tombol Online/matchmaking.
+5. Lawan AI: pilih 3 atau 4 pemain, Easy, mulai latihan lokal (tanpa room/timer); hasil masuk riwayat lokal.
+6. Custom Room: buat room → kode 4 karakter dibagikan; teman bergabung dengan nama + kode. 3–4 pemain, maksimal 1 room aktif global.
+7. Ruang tunggu: semua menekan Siap. Saat ≥3 pemain dan semua siap, server menjalankan hitung mundur 5 detik lalu match dimulai. Pemain ke-4 yang masuk saat hitung mundur menjeda sampai ia siap.
+8. Match: giliran, timer 90 detik, ambil Deck/Discard (Jago manual), Sheet Susun, Turunkan langsung, buang; Ceki/Trap/Explosion/Deck habis.
+9. Timeout: aksi otomatis; bila terputus, bot memainkan kursi. Saat pemain kembali, overlay 4 karakter untuk ambil alih.
+10. Match selesai: layar Hasil (Ringkasan/Rincian Kartu). Bila total tertinggi <100, posisi 1 adalah pemimpin dan semua menekan "Siap Lanjut" untuk match berikutnya (setelah ditekan tampil "Menunggu pemain lain"; kesiapan per pemain terlihat). Bila ≥100 setelah Overtaken, game selesai dan ada juara; tidak ada "Siap Lanjut".
+11. Riwayat: menu Riwayat menampilkan game yang menghasilkan pemenang (≥100), dari Custom Room dan Lawan AI, per identitas.
+
+## 5. Data model tingkat tinggi
+
+Skema, tabel, dan kontrak API ada di `docs/mobile/ARCHITECTURE.md`. Ringkasnya:
+
+| Entitas | Isi utama |
+|---|---|
+| User Google | `sub` Google, nama, email, avatar; dibuat otomatis saat login pertama |
+| Tamu | identitas lokal perangkat; hanya bisa Lawan AI dan Custom Room; tetap punya riwayat |
+| Session | token acak di secure store; server mengenali sesi; tidak pernah dikirim ke klien lain |
+| Room | maksimal 1 room aktif global; kode 4 karakter; 3–4 kursi; status menunggu/bermain/selesai |
+| Game | event log adalah sumber kebenaran; state, skor, Ceki, Trap, Overtaken, akhir match diturunkan reducer murni |
+| Riwayat | indeks per identitas (Google atau tamu) untuk game ber-pemenang; menunjuk event log; diturunkan dari log |
+
+- Tidak ada total skor, peringkat, atau status turunan yang disimpan sebagai angka final. Semua dihitung ulang dari event log.
+- Lawan AI berjalan lokal di perangkat; riwayatnya disimpan lokal dan ditampilkan bersama riwayat identitas itu.
+- Informasi tersembunyi (Hand pemain lain, urutan Deck, K(pemain), pasangan Jago, Combo Sementara, `sessionId`, token) tidak pernah dikirim ke klien yang tidak berhak.
+
+## 6. Aturan domain ringkas
+
+Aturan dasar: PRD web v1 bagian 6.1–6.11 (arsip `web-v1`) tetap berlaku sepanjang tidak bertentangan; `RULES_V2.md` menang untuk hostless, timer, bot, dan pengambilalihan.
+
+**Siklus room dan timer**
+- Tidak ada host. Tidak ada tombol Mulai, Kick, Lepas/Klaim kursi, Batalkan, atau Match berikutnya. Semua wewenang host diganti sistem.
+- Match dimulai otomatis setelah 3–4 pemain dan semua Siap; hitung mundur 5 detik berbasis waktu server. Pemain ke-4 yang bergabung saat hitung mundur menjeda sampai ia Siap. Batal Siap/keluar/terputus menghentikan hitung mundur.
+- Layar hasil memakai tombol "Siap Lanjut"; match berikutnya mulai setelah semua pemain manusia menekannya; setelah ditekan tombol menampilkan "Menunggu pemain lain" dan kesiapan tiap pemain terlihat. Pemain yang pergi setelah Siap tetap ikut match itu dan kursinya dimainkan bot.
+- Tidak ada batas waktu di ruang tunggu dan layar hasil. Tidak ada bot di ruang tunggu/layar hasil.
+- Setiap turn di match Custom Room punya satu timer 90 detik (ambil, susun, buang) untuk semua kursi, termasuk yang terputus; waktu tetap berjalan saat terputus. Lawan AI lokal tidak memakai timer atau timeout auto-action.
+- Saat timer habis, aksi otomatis mengikuti RULES_V2 3.2 (termasuk membuka Jago+target dan membatalkan combo pending lain bila berada di fase susun; kartu pending yang dibatalkan kembali ke Hand).
+- Timer habis saat terputus: turn berikutnya kursi itu dijalankan bot tanpa timer sampai pemain kembali dan berhasil ambil alih. Bot mengambil Deck lalu membuang acak; tidak pernah mengambil Discard atas inisiatif sendiri; bot tidak bisa menang (RULES_V2 4.1–4.2).
+- Ambil alih: overlay menutup UI dengan teks persis **"Akun anda dimainkan bot, ketik karakter berikut untuk ambil alih"** dan 4 karakter acak (huruf kapital + angka). Input benar → kendali kembali, timer 90 detik normal.
+- Jika semua kursi dijalankan bot, room dibakar: permainan berhenti dan room tidak bisa dilanjutkan.
+
+**Giliran, Jago, dan Table**
+- Ambil dari Discard: pemain mendeklarasikan sendiri 2 kartu Jago di Hand lalu memilih target; UI tidak memindai atau menandai target valid. Server tetap memvalidasi PRD 6.4.
+- Setelah Draw (Deck atau Discard), fase arrange memakai Sheet Susun modal yang wajib diselesaikan (tanpa tombol tutup; Back diabaikan; dipulihkan saat reconnect). Draw dari Discard membawa tanda JAGO/TARGET/IKUT privat.
+- Combo Sementara (pending) hanya milik pemain itu sampai Discard; pemain lain tidak menerimanya. Setelah Discard, pending menjadi Table final dan publik. Ini menggantikan PRD 6.5 yang menyebut pending publik.
+- `lay_down` (Turunkan langsung): kartu Hand terpilih (≥3) yang membentuk combo valid langsung menjadi Table final kapan pun kecuali saat fase arrange giliran sendiri. Reel butuh Seri aktif atau 4 Ace pada Table final sendiri; 4 Ace selalu boleh. Tidak ada pemindaian hint. Ceki dihitung ulang; `lay_down` tidak mengubah giliran/fase/timer, tidak memicu akhir match (Ceki win dievaluasi setelah Discard), dan tidak memicu Trap atau Explosion.
+- Alur fase, penguncian `lock_violated`, `table_set` pending, Discard, dan Sheet Susun mengikuti PRD 6.5 dan `docs/mobile/DESIGN.md` v0.5.
+
+**Akhir match dan skor**
+- Urutan setelah Discard: Explosion → Ceki win → Deck habis. Deck habis dipicu pengambilan kartu terakhir Deck dan match berakhir setelah Discard pada turn yang sama; tidak ada cek di awal turn berikutnya; Deck habis tidak punya Finisher. Ini menggantikan cek Deck habis PRD 6.8.
+- Explosion (6.6), Ceki dan Trap (6.7), pengelompokan Hand (6.10), skor (6.9), peringkat/Overtaken/akhir game target 100 (6.11) tetap berlaku.
+- Status Ceki diumumkan otomatis; tidak ada klaim Ceki. Semua skor diturunkan dari log.
 
 ## 7. Fitur dan acceptance criteria
 
-### F1. Ruang tunggu dan identitas (Wajib)
+### F1. Auth Google, tamu, dan sesi
 
-1. Membuka `/` tanpa cookie membuat cookie `ceki_sid` dengan atribut di 5.6 dan menampilkan form nama.
-2. Join dengan nama valid menambah pemain ke ruang tunggu. Nama tidak valid ditolak dengan `invalid_name` atau `name_taken`.
-3. Pemain ke-5 ditolak `room_full`. Saat game berjalan, sesi tanpa kursi ditolak `game_in_progress`.
-4. Sesi yang sama join dua kali tetap satu pemain.
-5. Tombol Siap dan Batal siap bergantian. Semua pemain melihat nama, status Siap, dan status koneksi tiap pemain.
-6. Sesi tanpa koneksi lebih dari `LOBBY_DISCONNECT_MS` dihapus dari ruang tunggu dan melihat form nama saat kembali.
-7. Sesi yang tersambung kembali sebelum batas tetap di ruang tunggu.
-8. Dua tab dengan cookie sama adalah satu pemain, dan kedua tab menerima view yang sama.
-9. Jendela privat (cookie berbeda) adalah pemain berbeda.
-10. Nama berisi `<b>x</b>` tampil sebagai teks literal di semua layar.
+1. Login Google hanya lewat OAuth/OIDC; login pertama membuat akun otomatis tanpa langkah pendaftaran terpisah. Token Google diverifikasi server (JWKS); tidak ada login lain.
+2. Token sesi disimpan di secure store perangkat dan dikirim ke server; logout (`Keluar Akun`) ada di Pengaturan dan menghapus token perangkat serta mengakhiri sesi; riwayat akun Google tetap ada di server.
+3. Mode tamu tersedia tanpa akun dan bertahan setelah aplikasi ditutup; tamu hanya dapat membuka Lawan AI dan Custom Room; tamu tetap memiliki riwayat sendiri.
+4. Tidak ada alur menggabungkan akun tamu ke Google di v1; login Google dari mode tamu tidak memindahkan riwayat tamu.
+5. Sesi kedaluwarsa/tidak valid kembali ke keadaan tamu/login tanpa crash; riwayat lokal tidak hilang.
 
-### F2. Host (Wajib)
+### F2. Menu dan Lawan AI
 
-1. Saat start, server mencetak satu baris dengan URL host berisi kunci 128 bit (32 hex).
-2. Membuka `/?host=<kunci benar>` menandai sesi sebagai host. Kunci salah ditolak `bad_host_key` dan sesi tetap non-host.
-3. Hanya satu host. Klaim baru menggantikan host lama.
-4. Setelah klaim, query `host` dihapus dari address bar klien.
-5. Kunci tidak pernah muncul di view, log game, atau respons API lain.
-6. Aksi host yang dipanggil non-host ditolak `not_host`.
-7. Host tidak wajib punya kursi.
-8. Host dapat kick pemain di ruang tunggu. Pemain yang di-kick melihat form nama dengan pesan.
-9. Tombol Mulai aktif hanya untuk host dan hanya jika ruang tunggu berisi 3 atau 4 pemain yang semuanya Siap. Selain itu `bad_player_count` atau `not_all_ready`.
+1. Menu utama memuat Lawan AI, Custom Room, Riwayat, Pengaturan, serta status profil (Tamu/Google); tidak ada tombol Online publik.
+2. Lawan AI berjalan lokal di perangkat tanpa room, kode, timer, atau koneksi ke room server; tamu diizinkan.
+3. Lawan AI mendukung 3 pemain (1 manusia + 2 bot) dan 4 pemain (1 manusia + 3 bot); hanya Easy yang dapat dipilih.
+4. Bot Easy latihan mengikuti `FLOWS §7` (berbeda dari bot pengganti `RULES_V2`): tidak menyusun combo (`table_set`/`lay_down`); pada gilirannya boleh mencoba target Discard acak yang valid dengan mendeklarasikan pasangan Jago, jika tidak ada ambil Deck, lalu buang kartu acak; RNG dapat di-seed untuk test; tanpa `Math.random` di engine.
+5. Hasil Lawan AI tidak menambah total online dan tersimpan sebagai riwayat lokal identitas perangkat; tampil di Riwayat.
 
-### F3. Memulai game dan membagi kartu (Wajib)
+### F3. Custom Room
 
-1. Mulai membuat file game dan event `match_started` pertama. Kursi mengikuti urutan join.
-2. 4 pemain: 7 kartu per pemain, Deck 24. 3 pemain: 9 kartu, Deck 25. Discard kosong.
-3. 52 kartu unik tersebar tanpa duplikat.
-4. Match 1 dimulai kursi 0. Match berikutnya dimulai pemain peringkat tertinggi (6.11).
-5. Pengocokan memakai `crypto.randomInt`. Pemakaian `Math.random` di `src/engine` dan `src/server` dilarang aturan lint.
-6. Fase ruang berubah ke `in_game`. Join baru ditolak.
-7. Di mode test, urutan deck bisa disuntikkan lewat dependensi, bukan lewat env produksi (`TCEKI_SEED` hanya dibaca bila `NODE_ENV=test`).
+1. Buat room mengembalikan kode unik 4 karakter (huruf besar/angka) dan kursi pembuat; gabung memakai kode + nama; kode tidak valid menghasilkan error yang jelas.
+2. Room menerima 3–4 pemain; pemain ke-5 ditolak; **maksimal 1 room aktif global** di server; `POST /api/rooms/create` gagal dengan `room_exists` bila ada room aktif lain (dan `already_in_room` bila pembuat sudah duduk); room berakhir setelah game selesai (juara) atau dibakar, melepas slot aktif sehingga room baru bisa dibuat.
+3. Tamu dan pengguna Google dapat membuat/bergabung; nama divalidasi (trim 1–20 karakter, tanpa karakter kontrol, unik tanpa membedakan huruf besar/kecil).
+4. Keluar dari ruang tunggu menghapus kursi; keluar saat match tidak menghapus kursi (kursi lanjut dengan aturan terputus/bot). Tidak ada kick.
+5. Ruang tunggu menampilkan kode, 3–4 kursi, status siap, status terhubung, dan tidak memiliki timeout; tidak ada kontrol host.
 
-### F4. Giliran dan Draw dari Deck (Wajib)
+### F4. Siklus tanpa host
 
-1. Hanya pemain yang gilirannya dapat melakukan aksi permainan. Aksi pemain lain ditolak `not_your_turn`.
-2. Draw dari Deck memindahkan kartu teratas Deck ke Hand pemain dan mengubah fase ke `arrange`.
-3. Draw saat Deck kosong ditolak `deck_empty`.
-4. Setelah Discard, giliran pindah ke kursi berikutnya (kursi + 1 modulo jumlah pemain) dan `turn.number` naik 1.
-5. Aksi di fase salah (Discard sebelum Draw, Draw dua kali) ditolak `wrong_phase`.
+1. Tidak ada peran/kontrol host di API maupun UI: mulai, kick, lepas/klaim kursi, batal, dan match berikutnya tidak tersedia.
+2. Match pertama dan berikutnya dimulai otomatis setelah 3–4 pemain dan semua Siap, dengan hitung mundur 5 detik berbasis waktu server.
+3. Pemain ke-4 yang bergabung saat hitung mundur menjeda hitung mundur; hitung mundur mulai lagi 5 detik setelah semua Siap. Batal Siap/keluar/terputus menghentikan hitung mundur.
+4. Layar hasil memakai "Siap Lanjut"; semua pemain manusia harus menekannya sebelum match berikutnya; setelah ditekan tombol menampilkan "Menunggu pemain lain" dan kesiapan tiap pemain terlihat. Pemain yang sudah Siap lalu pergi tetap diikutkan dan kursinya dimainkan bot.
+5. Timer turn 90 detik berlaku untuk semua kursi; saat habis, aksi otomatis RULES_V2 3.2 dijalankan. Timer habis saat terputus → bot mengambil alih turn berikutnya sampai ambil alih berhasil.
+6. Overlay ambil alih menampilkan teks persis dan 4 karakter acak; input benar mengembalikan kendali dan timer 90 detik; tidak ada klaim kursi lewat sesi lain.
+7. Semua kursi bot → room dibakar dan tidak bisa dilanjutkan; ruang tunggu dan layar hasil tidak punya batas waktu dan tidak berisi bot.
 
-### F5. Draw dari Discard (Wajib)
+### F5. Gameplay mobile
 
-1. Sebelum `turn.number` lebih besar dari jumlah pemain, ambil dari Discard ditolak `too_early`.
-2. Target tidak ada di Discard: `unknown_target`. Tidak ada Jago: `no_jago`. Reel tanpa Seri aktif (selain Ace ke-4): `reel_needs_seri`.
-3. Berhasil: target dan semua kartu di atasnya masuk Hand, Discard terpotong tepat di bawah target.
-4. Server menolak atau menerima murni lewat aturan 6.4. Klien tidak menandai kartu Discard mana yang bisa diambil.
-5. Hand awal turn disimpan untuk penghitungan pasangan Jago dan penguncian.
+1. Giliran: ambil dari Deck atau dari Discard (deklarasi tepat 2 kartu Jago manual + target; di Fase Ambil pemilihan kartu Hand boleh lebih dari 2 untuk kebutuhan `lay_down`). UI tidak memindai/menandai target valid atau memberi hint; server memvalidasi PRD 6.4.
+2. Setelah Draw (Deck atau Discard), Sheet Susun wajib selesai: pilih kartu, hold-drag ke Combo Sementara, tarik kembali, penguncian `lock_violated`, lalu "Selesai & buang" hanya aktif saat tepat 1 kartu Hand terpilih.
+3. Combo Sementara bersifat privat pemilik sampai Discard; setelah Discard menjadi Table final publik; tanda JAGO/TARGET/IKUT privat dan dipulihkan saat reconnect.
+4. Turunkan langsung (`lay_down`): pilihan ≥3 kartu Hand yang valid menjadi Table final segera, kapan pun kecuali fase arrange sendiri; Reel butuh Seri aktif/4A di Table final sendiri; 4A selalu sah; Ceki dihitung ulang; tidak mengubah giliran/fase/timer dan tidak memicu akhir match, Trap, atau Explosion. Tombol `Turunkan` hanya ada di Meja (action area di atas Hand tray), bukan Sheet Susun; tampil saat pilihan valid dan prasyarat terpenuhi; pilihan tidak sah menyembunyikan tombol tanpa error hint.
+5. Setelah Discard: Explosion → Ceki win → Deck habis. Deck habis dicek setelah kartu terakhir Deck diambil lalu Discard, tanpa cek awal turn berikutnya dan tanpa Finisher.
+6. Ceki diumumkan otomatis, Trap tercatat sesuai 6.7, Explosion 6.6, skor 6.9, pengelompokan 6.10, Overtaken 6.11; tidak ada tombol klaim Ceki dan tidak ada peringatan Explosion.
+7. Tidak ada layar/aksi tab Discard & Deck, Banding, atau auto-sort Hand di v2.
 
-### F6. Menyusun Table (Wajib)
+### F6. Hasil match
 
-1. `table_set` dengan groups valid mengganti pending dan Hand sesuai 6.5.
-2. `table_set` yang tidak valid ditolak dengan kode yang tepat dan tidak mengubah state.
-3. `table_set` dengan `[]` mengembalikan semua kartu pending ke Hand.
-4. Pending langsung tampil ke semua pemain.
-5. Setelah Discard, pending final dan tidak bisa diubah. `table_set` yang memakai kartu final ditolak `card_not_available`.
-6. Pada turn yang mengambil dari Discard, Discard yang melanggar penguncian ditolak `lock_violated`.
+1. Layar Hasil menampilkan penyebab (Ceki win/Explosion/Deck habis), tabel skor per pemain (Combo, Finisher, Unmatched, Trap, Explosion, skor match, total) dan peringkat/Overtaken dari server.
+2. Total tertinggi <100 setelah Overtaken: posisi 1 berlabel "memimpin"; tombol "Siap Lanjut" tersedia; setelah ditekan tombol menampilkan "Menunggu pemain lain" dan kesiapan tiap pemain terlihat di layar Hasil; total ≥100 (Hasil 05): game selesai, juara dirayakan, dan tidak ada "Siap Lanjut"/match berikutnya, hanya keluar/menu.
+3. Hanya dua tab: Ringkasan dan Rincian Kartu. Tidak ada tab Discard & Deck, tidak ada Ajukan Banding, tidak ada tombol host.
+4. Rincian Kartu menampilkan data per pemain yang dipilih (Combo Terbuka, Combo di Tangan, Finisher, Unmatched, Explosion); Hand akhir hanya dikirim setelah match selesai.
+5. Layar Hasil tidak punya batas waktu; "Siap Lanjut" hanya memulai match berikutnya setelah semua pemain manusia menekannya; keluar dari Hasil meminta konfirmasi dan mengikuti aturan kursi/room.
+6. Semua angka berasal dari event log; setelah server restart hasil yang sama.
 
-### F7. Discard dan Explosion (Wajib)
+### F7. Riwayat
 
-1. Discard memindahkan 1 kartu dari Hand (bukan dari pending atau Table) ke atas Discard. Kartu yang bukan di Hand: `card_not_in_hand`. Hand kosong: `no_card_to_discard`.
-2. Setelah Discard berjalan berurutan: validasi penguncian, penguncian pending menjadi Table final, cek Explosion, cek Ceki win, hitung ulang status Ceki, giliran berikutnya, cek Deck habis.
-3. Tidak ada peringatan Explosion di API atau UI sebelum Discard.
-4. Explosion mengakhiri match dan skornya sesuai 6.9.
+1. Tombol Riwayat ada di menu; data dipisah per identitas (akun Google atau tamu perangkat).
+2. Hanya game yang menghasilkan pemenang (selesai dengan total ≥100 setelah Overtaken) yang masuk; game tanpa pemenang atau room dibakar tidak masuk.
+3. Sumber: Custom Room (disimpan server di SQLite, untuk identitas Google maupun tamu; tamu terikat `guestId` persisten) dan Lawan AI (disimpan lokal di perangkat); UI menggabungkan keduanya untuk identitas yang sama.
+4. Kartu daftar menampilkan posisi akhir, pemain lain, tanggal/waktu, dan sumber (Custom Room/Lawan AI).
+5. Detail menampilkan tabel dengan baris nomor match, kolom pemain, dan sel skor match; seluruh nilai diturunkan dari event log, bukan total yang disimpan.
+6. Tamu melihat riwayatnya sendiri (room + AI); akun Google melihat riwayat akunnya; tidak ada peringkat/Elo dan tidak ada merge tamu→Google.
 
-### F8. Status Ceki dan Trap (Wajib)
+### F8. Persistensi, reconnect, restart
 
-1. Status Ceki per kursi tampil publik. Hilang otomatis ketika tidak berlaku lagi.
-2. Server tidak mengirim K(pemain) ke klien mana pun, termasuk pemain itu sendiri.
-3. Trap tercatat sesuai 6.7. Layar hasil match menampilkan baris Trap bila ada.
-4. Tidak ada tombol klaim Ceki di UI.
+1. Server menyimpan event log game dan data riwayat di SQLite lokal (`node:sqlite`, WAL), tanpa database terkelola; penulisan dalam transaksi; file data di direktori yang bisa dikonfigurasi.
+2. State, skor, Ceki, Trap, Overtaken, akhir match, dan riwayat selalu diturunkan dari event log; tidak ada total skor tersimpan.
+3. Restart server di tengah match: room, kursi, Hand, Table, Discard, Deck, giliran, dan skor sama; semua SSE tersambung ulang; bot/timer melanjutkan sesuai RULES_V2.
+4. Klien menyambung ulang SSE otomatis tanpa aksi pemain; view dipulihkan; Sheet Susun dan tanda privat dipulihkan bila masih fase arrange; overlay ambil alih muncul bila kursi dijalankan bot.
+5. Restart aplikasi: sesi (secure store) dan riwayat lokal AI tetap; login Google/tamu dikenali kembali.
+6. Data rusak tidak ditimpa; server menolak memuat log tidak valid dan mencatat error sesuai ARCHITECTURE.
 
-### F9. Akhir match dan skor (Wajib)
+### F9. UI, aksesibilitas, privasi
 
-1. Match berakhir sesuai 6.8. Layar hasil menampilkan penyebab, Hand semua pemain (terbuka hanya di layar hasil), rincian skor per pemain (Combo, Finisher, Unmatched, Trap, Explosion, total match), dan total game.
-2. Skor dihitung ulang dari log. Setelah server restart, skor sama.
-3. Hand semua pemain tidak pernah dikirim ke klien sebelum match berakhir.
+1. Tampilan mengikuti `docs/mobile/DESIGN.md` (Ceki Toy Table, portrait Android); token warna/spasi/radius/teks di satu modul; teks UI Indonesia di satu modul i18n.
+2. Semua target sentuh ≥44×44 dp; kontras teks memenuhi DESIGN; status tidak hanya dibedakan warna (ikon + teks/bentuk); TalkBack dan urutan fokus berfungsi; teks dapat diperbesar tanpa memotong aksi.
+3. Tidak ada petunjuk permainan: tidak ada sorotan target valid, Jago, combo, atau peringatan Explosion; tanda JAGO/TARGET/IKUT hanya muncul setelah pemain mendeklarasikannya.
+4. Error server tampil sebagai toast satu baris dekat aksi (live region, non-blokir); modal hanya untuk konfirmasi keluar yang disengaja; status terputus berupa banner "Terputus, menyambung ulang".
+5. Reduced motion: transisi 0 ms, tanpa animasi loop; timer dan hitung mundur tetap berjalan.
+6. Informasi tersembunyi tidak pernah dikirim: Hand pemain lain sebelum match selesai, urutan Deck, K(pemain), pasangan Jago, Combo Sementara pemain lain, `sessionId`, token, dan rahasia server; semua view dibuat lewat satu fungsi di `views`.
 
-### F10. Peringkat, Overtaken, akhir game (Wajib)
+### F10. Distribusi dan non-fungsional
 
-1. Layar hasil menampilkan peringkat setelah match, dan pemain yang direset karena Overtaken diberi label.
-2. Aturan 6.11 dipenuhi pada setiap match.
-3. Game selesai ketika total tertinggi sama dengan atau lebih besar dari `TARGET_SCORE`. Layar akhir menampilkan pemenang dan peringkat akhir.
-4. Host menekan Kembali ke ruang tunggu untuk mengarsipkan game dan mengosongkan ruang.
+1. Release APK dibangun CI dan diunggah ke GitHub Releases; dapat dipasang sideload; keystore/signing di secret CI, tidak di repo; tidak ada Play Store/iOS di v1.
+2. Server berjalan di Oracle Cloud Always Free ARM VM (fallback GCP e2-micro), HTTPS lewat Cloudflare Tunnel/Caddy, biaya 0, tanpa managed DB.
+3. Satu-satunya request keluar runtime server adalah verifikasi Google OAuth/JWKS; tidak ada telemetry/analytics/CDN; font dan aset dibundel lokal.
+4. Test: unit engine, properti/simulasi 200 game (3 dan 4 pemain), integrasi server dengan direktori data sementara, test klien/logika UI, smoke end-to-end, pemeriksaan offline; `typecheck`, `lint`, `test` lulus; build APK lulus di CI.
+5. Performa pada beban 1 room/4 pemain: POST aksi ke view SSE < 500 ms, replay 10.000 event < 1 detik, pengelompokan Hand 9 kartu < 50 ms.
+6. Tidak ada data asli pengguna yang tersentuh test; direktori data test sementara.
 
-### F11. Kendali host saat AFK (Wajib)
+## 8. Stack dan arsitektur ringkas
 
-1. Setiap kursi menampilkan status terhubung atau terputus ke semua pemain.
-2. Lewati giliran, Lepas kursi, Klaim kursi, dan Batalkan game berperilaku sesuai 6.12 dan ditulis sebagai event.
-3. Tidak ada aksi otomatis: dengan jam palsu dimajukan 1 jam di tengah giliran, tidak ada event baru.
-4. Pemain yang tersambung kembali dengan cookie yang sama langsung kembali ke kursinya tanpa langkah tambahan (jika kursinya belum dilepas).
+Detail di `docs/mobile/ARCHITECTURE.md` dan `docs/mobile/STACK.md`.
 
-### F12. Persistensi dan pemulihan (Wajib)
-
-1. Setelah setiap event yang diterima, file `current.json` sudah berisi event itu sebelum server membalas klien.
-2. Penulisan file atomik (tulis ke file sementara di direktori yang sama, lalu rename).
-3. Setelah server restart dengan `current.json` valid, game berlanjut: semua Hand, Discard, Table, giliran, dan skor sama persis. Semua pemain berstatus terputus sampai SSE mereka tersambung ulang.
-4. Jika `current.json` ada tetapi rusak (JSON terpotong, event tidak dikenal, kartu ganda, aksi yang tidak valid terhadap state), server tidak menimpanya: file di-rename menjadi `current.corrupt-<epoch ms>.json`, peringatan dicetak ke konsol, dan server mulai dengan ruang tunggu kosong.
-5. Game selesai atau dibatalkan: `current.json` di-rename ke `archive/<gameId>.json`.
-6. Aksi diproses berurutan satu per satu (antrean tunggal) sehingga dua aksi bersamaan tidak membuat state tidak konsisten.
-7. Memutar ulang log 10.000 event selesai di bawah 1 detik.
-
-### F13. Informasi tersembunyi (Wajib)
-
-1. Setiap sesi menerima view miliknya. Isi view: Hand sendiri, jumlah kartu Hand pemain lain, Table final dan pending semua pemain, Discard lengkap berurutan, jumlah Deck, giliran, fase, status Ceki per kursi, status koneksi, total game per kursi, nama, `playerId`, dan peran host sendiri.
-2. View tidak pernah memuat: Hand pemain lain (kecuali di layar hasil match), urutan Deck, K(pemain), pasangan Jago, `sessionId` siapa pun, kunci host.
-3. Test serialisasi: untuk 200 state acak dari simulasi, JSON view pemain A tidak memuat id kartu mana pun yang ada di Hand pemain B, kecuali kartu itu juga ada di tempat publik.
-4. Urutan kartu di Hand yang dikirim server tidak mengungkapkan urutan pengambilan (urutan kanonik).
-
-### F14. UI: ruang tunggu, host, hasil, akhir game (Wajib)
-
-1. Ruang tunggu: form nama, daftar pemain dengan status Siap dan koneksi, tombol Siap, dan untuk host tombol Mulai dan tombol Kick per pemain.
-2. Sesi yang membuka URL host melihat penanda host. Sesi lain tidak melihat kontrol host.
-3. Layar hasil match dan layar akhir game sesuai F9 dan F10. Tombol Match berikutnya, Kembali ke ruang tunggu hanya muncul untuk host.
-4. Kontrol host saat game: Lewati giliran (untuk giliran pemain lain yang fase `draw`), Lepas kursi (kursi terputus), Batalkan game.
-5. Sesi tanpa kursi saat ada kursi yang dilepas melihat daftar kursi yang bisa diklaim.
-6. Semua teks UI berbahasa Indonesia dan diambil dari satu modul `src/client/i18n/id.ts`. Pesan error dipetakan dari kode error.
-7. Koneksi SSE putus ditampilkan sebagai banner "Terputus, menyambung ulang" dan tersambung otomatis tanpa tindakan pemain.
-
-### F15. UI: meja permainan (Wajib)
-
-1. Satu layar menampilkan: Hand sendiri, Table final dan pending semua pemain, Discard lengkap berurutan (kartu teratas jelas), jumlah Deck, kursi dengan nama, jumlah kartu, tanda giliran, badge Ceki, status koneksi, dan total game.
-2. Pemain menyusun urutan Hand sendiri dengan drag and drop dan juga lewat keyboard. Aplikasi tidak mengurutkan, mengelompokkan, atau memberi petunjuk apa pun pada Hand. Kartu baru ditambahkan di ujung kanan. Urutan tersimpan di penyimpanan browser per game sehingga tidak hilang saat refresh (**Sebaiknya**).
-3. Aksi giliran: **Ambil dari Deck**, **Ambil dari Discard** (pilih kartu target di Discard), **Turunkan** (membentuk group dari kartu Hand terpilih lalu mengirim `table_set`), **Tarik kembali** (kembalikan group pending ke Hand), **Buang** (pilih 1 kartu).
-4. Tidak ada elemen yang menandai kartu Discard yang bisa diambil, tidak ada indikator Jago, dan tidak ada peringatan Explosion.
-5. Pesan error server tampil dalam bahasa Indonesia dekat aksi yang gagal, dan hilang saat aksi berikutnya.
-6. Pada layar 1280 px lebar, semua elemen di butir 1 terlihat tanpa scroll horizontal. Scroll vertikal hanya boleh untuk Discard yang panjang.
-
-## 8. Arsitektur dan stack
-
-### 8.1 Pilihan
-
-| Pilihan | Alasan |
-|---|---|
-| Node.js LTS, minimal 22.12.0 (syarat Vitest), ditulis di engines pada package.json, TypeScript strict, npm | Satu bahasa untuk engine, server, dan klien. Mudah dijalankan satu perintah. |
-| Fastify 5 untuk server | Populer, routing sederhana, `inject` memudahkan test tanpa membuka port. |
-| SSE (server ke klien) dan POST JSON (klien ke server) | Lebih sederhana dari WebSocket, auto-reconnect bawaan `EventSource`, lewat tunnel cloudflared tanpa konfigurasi tambahan. |
-| React 18 dan Vite untuk klien | Populer, build statis yang disajikan server. |
-| CSS biasa dengan token variabel CSS | Tanpa framework CSS. Sesuai `STYLE.md`. |
-| Vitest | Test runner standar untuk TypeScript dan Vite. |
-| ESLint dengan typescript-eslint | Lint standar. |
-| Paket font `@fontsource/*` | Font dibundel lokal, tanpa permintaan ke luar. |
-| JSON di file untuk data | Terbaca manusia dan bisa di-git. Tidak butuh database. |
-
-Dependensi runtime dijaga seminimal mungkin: `fastify`, `react`, `react-dom`, paket font. Dependensi baru wajib dicatat di `DECISIONS.md`.
-
-### 8.2 Struktur repo
-
-```
-PRD.md  STYLE.md  AGENTS.md  WORKFLOW.md  DECISIONS.md  PROGRESS.md
-package.json  tsconfig*.json  vite.config.ts  eslint config
-src/
-  shared/   constants.ts, types.ts (tipe kartu, event, view, kode error)
-  engine/   cards.ts, combos.ts, jago.ts, ceki.ts, grouping.ts, scoring.ts,
-            match.ts, game.ts (peringkat, Overtaken), reducer.ts, views.ts
-  server/   main.ts, app.ts, lobby.ts, store.ts, sse.ts, host.ts
-  client/   main.tsx, App.tsx, i18n/id.ts, styles/tokens.css, components/
-fixtures/
-scripts/    check-offline.ts, smoke.ts
-data/       (di .gitignore)
-```
-
-Test berada di sebelah modul (`*.test.ts`). `src/engine` tidak boleh meng-import `fastify`, `react`, `node:fs`, atau `node:http` (aturan lint `no-restricted-imports`).
-
-### 8.3 Script (jalankan dari root repo)
-
-| Script | Fungsi |
-|---|---|
-| `npm run dev` | Satu perintah menjalankan server dan klien dengan hot reload di `http://127.0.0.1:8787`. Agent boleh memakai Vite dalam mode middleware atau dua proses, dan mencatat pilihannya di `DECISIONS.md`. |
-| `npm run build` | Membangun klien ke `dist/client` dan server ke `dist/server`. |
-| `npm start` | Menjalankan hasil build. Server bind ke IP IPv4 `CEKI_BIND_HOST` (default `127.0.0.1`) pada port `PORT` (default `DEFAULT_PORT`), menyajikan klien, mencetak URL host. Nilai wildcard `0.0.0.0` ditolak. |
-| `npm test` | Semua test (unit, integrasi, simulasi, smoke). |
-| `npm run typecheck` | `tsc --noEmit` untuk server dan klien. |
-| `npm run lint` | ESLint. |
-
-Untuk akses melalui NPM Docker, set `CEKI_BIND_HOST` ke IP gateway host pada Docker network bersama NPM (saat ini `172.21.0.1`) dan set upstream NPM ke alamat/port yang sama. Jangan bind ke `0.0.0.0`; development tetap loopback. Cloudflared dan NPM tetap dikelola di luar aplikasi.
-
-### 8.4 API
-
-Semua endpoint di bawah `/api`, JSON. Batas body `BODY_LIMIT_BYTES`. Respons sukses `200` dengan `{ ok: true }`. Respons error `4xx` dengan `{ error: { code } }`. Sesi dikenali dari cookie.
-
-| Metode dan path | Siapa | Body | Efek |
-|---|---|---|---|
-| `GET /api/events` | semua | | Aliran SSE. Mengirim view lengkap milik sesi saat tersambung dan setiap ada perubahan. Komentar heartbeat tiap `SSE_HEARTBEAT_MS`. Tanpa kompresi, `Cache-Control: no-cache, no-transform`, `X-Accel-Buffering: no`. |
-| `POST /api/host/claim` | semua | `{key}` | Menjadikan sesi host jika kunci benar. |
-| `POST /api/lobby/join` | semua | `{name}` | Masuk ruang tunggu. |
-| `POST /api/lobby/leave` | pemain lobby | | Keluar. |
-| `POST /api/lobby/ready` | pemain lobby | `{ready}` | Ubah status Siap. |
-| `POST /api/lobby/kick` | host | `{playerId}` | Mengeluarkan pemain dari ruang tunggu. |
-| `POST /api/game/start` | host | | Memulai game. |
-| `POST /api/game/action` | pemain | `{type, ...}` | Aksi giliran: `draw_deck`, `draw_discard` (`target`), `table_set` (`groups`), `discard` (`card`). |
-| `POST /api/game/next-match` | host | | Memulai match berikutnya. |
-| `POST /api/game/back-to-lobby` | host | | Mengarsipkan game selesai dan mengosongkan ruang. |
-| `POST /api/host/skip` | host | | Lewati giliran. |
-| `POST /api/host/release-seat` | host | `{seat}` | Lepas kursi terputus. |
-| `POST /api/host/cancel` | host | | Batalkan game. |
-| `POST /api/game/claim-seat` | sesi tanpa kursi | `{seat}` | Klaim kursi yang dilepas. |
-
-Nama path boleh disesuaikan agent selama dicatat di `DECISIONS.md`.
-
-Kode error: `invalid_name`, `name_taken`, `room_full`, `game_in_progress`, `not_in_lobby`, `not_host`, `bad_host_key`, `bad_player_count`, `not_all_ready`, `no_game`, `not_your_turn`, `wrong_phase`, `deck_empty`, `too_early`, `no_jago`, `reel_needs_seri`, `unknown_target`, `invalid_card`, `invalid_combo`, `card_not_available`, `lock_violated`, `card_not_in_hand`, `no_card_to_discard`, `skip_wrong_phase`, `seat_connected`, `seat_not_released`, `already_seated`, `bad_request`.
-
-### 8.5 Penyimpanan
-
-- `<dataDir>/current.json`: game berjalan (5.3). `<dataDir>/archive/<gameId>.json`: game selesai atau dibatalkan. `<dataDir>/current.corrupt-<epoch ms>.json`: file rusak yang dipindahkan (F12).
-- `sessionId` yang tersimpan di file game dipakai untuk memulihkan kursi setelah restart.
-- File log memuat urutan deck, sehingga host secara teknis dapat melihat semua kartu bila membuka file. Ini tidak diatasi di v1.
-- Klien menyimpan urutan Hand di penyimpanan browser (F15). Tidak ada data permainan lain di sisi klien.
-
-### 8.6 Strategi test
-
-- **Unit:** semua modul `src/engine` (6.1 sampai 6.11), dengan contoh di bagian 6 sebagai kasus uji.
-- **Simulasi:** pemain acak yang hanya memilih aksi legal (pembantu test, bukan fitur produk). Seed tetap, minimal 200 game per jalankan, untuk 3 dan 4 pemain. Memeriksa invarian: 52 kartu tepat satu tempat, setiap game berakhir, skor yang diturunkan dari log sama dengan skor yang dihitung bertahap, view tidak membocorkan.
-- **Integrasi server:** `fastify.inject` untuk F1 sampai F3 dan F11 sampai F13, dengan jam palsu, direktori data sementara, dan suntikan urutan deck.
-- **Smoke end-to-end:** `scripts/smoke.ts` menjalankan server pada port acak dan direktori sementara, membuka 3 klien HTTP dan SSE yang memainkan satu game sampai selesai dengan deck tersuntik, lalu memeriksa hasil.
-- **Offline:** `scripts/check-offline.ts` memindai `dist/client` dan gagal bila ada URL `http://` atau `https://` ke host eksternal, dengan dua pengecualian yang ditulis eksplisit di skrip: URL namespace standar (misal `http://www.w3.org/...`) dan teks pesan error bawaan React yang berawalan `https://react.dev/errors/`. Pengecualian kedua hanya berlaku untuk teks di dalam bundle, bukan untuk request apa pun: `fetch`, XHR, `import`, `<script src>`, `<link href>`, dan `url(...)` ke host eksternal tetap membuat pemeriksaan gagal. Skrip memeriksa default loopback serta penggunaan `CEKI_BIND_HOST` tervalidasi di production; wildcard tidak diperbolehkan.
-- Test tidak boleh menyentuh direktori data asli.
+- Klien: React Native + Expo (SDK stabil terbaru saat implementasi), Expo Router, TypeScript strict, CNG (tanpa folder `android/ios` di repo), portrait Android; gesture-handler/reanimated, expo-haptics, expo-font lokal; expo-secure-store; react-native-sse; token desain RN (tanpa Tailwind/NativeWind).
+- Server: Fastify 5 + TypeScript di Node 24 LTS, monorepo `apps/server` + `packages/engine` (engine murni dipakai bersama klien); SSE untuk server→klien, POST JSON untuk klien→server.
+- Data: SQLite file lokal via `node:sqlite`, WAL; event log sumber kebenaran; indeks riwayat per identitas; tidak ada DB terkelola.
+- Auth: Google OAuth/OIDC; verifikasi ID token/JWKS di server; sesi perangkat di secure store.
+- Hosting: Oracle Cloud Always Free ARM VM; fallback GCP e2-micro; HTTPS Cloudflare Tunnel atau Caddy; build APK oleh GitHub Actions.
 
 ## 9. Non-fungsional
 
-- **Skala:** satu game, 3 sampai 4 pemain, maksimal 8 koneksi SSE terbuka (termasuk tab ganda). Log sampai 10.000 event.
-- **Performa:** dari POST aksi diterima sampai view baru terkirim ke semua pemain di bawah 200 ms pada laptop pemilik. Memutar ulang 10.000 event di bawah 1 detik. Pengelompokan Hand 9 kartu di bawah 50 ms.
-- **Tanpa jaringan keluar saat runtime:** server tidak melakukan request ke luar. Klien hanya meminta ke asal yang sama. Font dan aset dibundel lokal. Header `Content-Security-Policy` membatasi sumber ke `'self'` (pengecualian yang dibutuhkan React atau Vite dicatat di `DECISIONS.md`).
-- **Keamanan dasar:** cookie sesi sesuai 5.6. Body JSON divalidasi bentuknya dan dibatasi ukurannya. Nama pemain tidak pernah dirender sebagai HTML mentah. Server default bind ke `127.0.0.1`; bila memakai NPM Docker, server bind hanya ke IP gateway bridge host yang spesifik dan tidak ke wildcard. Akses publik masuk melalui NPM/tunnel. v1 tidak memiliki login; siapa pun yang mengetahui domain dapat mencoba bergabung, sehingga pemilik hanya membagikannya kepada pemain yang diinginkan dan tidak membagikan URL host berkunci.
-- **Aksesibilitas dasar:** semua aksi bisa dilakukan dengan keyboard. Fokus keyboard selalu terlihat. Status penting (giliran, Ceki, terhubung atau terputus, ada kesalahan) tidak hanya dibedakan warna. Pengumuman giliran dan hasil lewat region `aria-live` (**Sebaiknya**).
-- **Bahasa UI:** Indonesia. Kode, nama file, dan commit dalam bahasa Inggris.
-- **Perangkat:** target utama laptop atau desktop dengan lebar 1280 px ke atas, peramban evergreen terbaru (Chrome, Firefox, Safari). Layar yang lebih sempit tidak dijamin, tetapi tidak boleh ada konten yang terpotong tanpa bisa di-scroll (**Sebaiknya**).
+- **Skala:** 1 room aktif, 3–4 pemain, maksimal 4 kursi; maksimal 8 koneksi SSE per room (cukup untuk 4 pemain + reconnect/duplikat terkendali); detail di `ARCHITECTURE.md`. Log game hingga 10.000 event.
+- **Performa:** sesuai F10 butir 5; animasi UI one-shot, tidak ada animasi loop.
+- **Keamanan:** HTTPS wajib; token sesi acak kuat dan disimpan aman; validasi bentuk/size body JSON; rate limit dasar di `ARCHITECTURE.md`; nama tidak dirender sebagai HTML; server bind ke loopback/interface privat dan hanya diekspos lewat tunnel/proxy; secret tidak di repo.
+- **Privasi:** data minimal (profil Google, identitas tamu, riwayat); tanpa analytics/telemetry; informasi tersembunyi hanya di server; riwayat dihapus hanya lewat fitur yang diminta pemilik.
+- **Jaringan keluar:** pengecualian hanya endpoint Google OAuth/JWKS untuk verifikasi login; tidak ada request keluar lain dari server atau klien saat runtime; font/aset lokal.
+- **Biaya:** 0 (Oracle Always Free/GCP Always Free, GitHub Releases/Actions gratis, Cloudflare Tunnel/Caddy, SQLite lokal).
+- **Bahasa:** teks UI Indonesia di satu modul i18n; kode, komentar, commit dalam bahasa Inggris.
 
 ## 10. Milestone
 
-Satu sesi agent mengerjakan satu milestone.
+Satu sesi agent mengerjakan satu milestone. M0–M7 web v1 selesai dan diarsipkan di `web-v1`/`v1.0-web`; mobile dimulai dari M8.
 
-**M0. Scaffold.**
-Repo, `package.json`, TypeScript strict, Vite, Fastify, Vitest, ESLint, struktur folder 8.2, `src/shared/constants.ts` lengkap (5.2), `.gitignore` (`data/`, `dist/`, `node_modules/`), `DECISIONS.md`, `PROGRESS.md`. Aturan lint: larang `Math.random` di `src/engine` dan `src/server`; larang impor `fastify`, `react`, `node:fs`, `node:http` di `src/engine`.
-**Selesai:** `npm run typecheck`, `npm run lint`, `npm test`, `npm run build` semuanya lulus. Tanpa `CEKI_BIND_HOST`, `npm start` melayani halaman placeholder di `http://127.0.0.1:8787`; bind default loopback diperiksa oleh test.
+**M8. Monorepo + engine v2 murni.**
+Monorepo `apps/server` + `packages/engine`; pindahkan engine v1 yang relevan; terapkan amandemen: Jago manual (`draw_discard` dengan `jago`), Combo Sementara privat, `lay_down`, urutan akhir match (Explosion → Ceki win → Deck habis setelah Discard), kebijakan bot + takeover, view tanpa bocor.
+**Selesai:** `typecheck`, `lint`, `test` lulus; semua contoh 6.1–6.11 yang tetap berlaku plus test baru untuk Jago manual, pending privat, `lay_down`, deck-end, bot; simulasi 200 game 3/4 pemain lulus; 52 kartu tepat satu tempat; skor dari log sama dengan bertahap; `Math.random` dilarang di engine/server.
 
-**M1. Logika inti murni, bagian kartu dan combo.**
-`cards.ts`, `combos.ts`, `jago.ts`, `ceki.ts`, `grouping.ts` sesuai 6.1 sampai 6.4, 6.7 (bagian Ceki), dan 6.10. Fixture A dan B (lampiran).
-**Selesai:** semua contoh benar dan salah di 6.1, 6.2, 6.3, 6.4, 6.7 (Ceki), dan 6.10 ada sebagai test dan lulus. `src/engine` tidak mengimpor modul terlarang. Pengelompokan Hand 9 kartu di bawah 50 ms (test).
+**M9. Server v2, SQLite, auth, room hostless, riwayat.**
+Fastify 5/Node 24; SQLite `node:sqlite` WAL; Google OAuth/JWKS + auto-register; tamu; sesi; room kode 4 karakter (maks 1 aktif, 3–4 pemain); hitung mundur 5 detik + jeda pemain ke-4; Siap Lanjut; timer 90 detik + aksi otomatis; bot + ambil alih; room dibakar; API riwayat; SSE; siap deploy.
+**Selesai:** test integrasi F1, F3, F4, F7 (server), F8 lulus dengan data dir sementara; restart memulihkan game; logout/pencabutan sesi; verifikasi Google diuji dengan kunci lokal; tidak ada request keluar selain Google; panduan deploy Oracle/GCP + health check ada; build server lulus.
 
-**M2. Mesin match dan game (murni).**
-`match.ts`, `scoring.ts`, `game.ts`, `reducer.ts`, `views.ts`: aksi `draw_deck`, `draw_discard`, `table_set`, `discard`, event host, Explosion, Trap, Deck habis, Ceki win, skor 6.9, peringkat dan Overtaken 6.11, serta fungsi view yang menyaring informasi tersembunyi. Fixture C.
-**Selesai:** semua contoh di 6.5, 6.6, 6.8, 6.9, 6.11 ada sebagai test dan lulus. Simulasi 200 game seed tetap untuk 3 dan 4 pemain lulus (52 kartu satu tempat, game berakhir, skor dari log sama dengan skor bertahap). Test serialisasi view 200 state acak lulus (F13 butir 3). Mengubah `rules` (misal `TARGET_SCORE = 10`) mengubah hasil sesuai harapan.
+**M10. Mobile shell, auth, menu, room, ruang tunggu, pengaturan.**
+Proyek Expo di monorepo; intro/cek koneksi; Google OAuth + tamu + secure store; menu; Pengaturan (nama, akun, preferensi yang ada di DESIGN tanpa slider audio); Custom Room buat/gabung; ruang tunggu + Siap + hitung mundur/jeda; keluar; build APK pertama lewat CI.
+**Selesai:** `typecheck`, `lint`, `test` lulus; APK release terpasang di perangkat/emulator dan bisa login tamu/Google, membuat dan bergabung room, menekan Siap sampai hitung mundur; tidak ada UI host; tamu dibatasi ke Lawan AI/Custom Room; APK menjadi artefak CI.
 
-**M3. Penyimpanan, server, ruang tunggu, host, SSE.**
-`store.ts` (penulisan atomik, pemulihan, file rusak, arsip), `lobby.ts`, `host.ts`, `sse.ts`, `app.ts`, `main.ts`, seluruh API 8.4. Fixture D.
-**Selesai:** test integrasi untuk F1, F2, F3, F11, F12, F13 lulus: join dan penolakan, kunci host, mulai game, aksi lewat API, lewati giliran, lepas dan klaim kursi, batalkan, restart memulihkan game yang sama, file rusak dipindahkan, jam palsu 1 jam tidak menambah event, view tidak membocorkan. Satu test membuka koneksi SSE sungguhan dan menerima pembaruan.
+**M11. Meja v0.5, Turunkan langsung, Sheet Susun, timer/bot/ambil alih, reconnect.**
+Meja v0.5: Jago manual, pilih target, Sheet Susun wajib, tanda JAGO/TARGET/IKUT privat, Combo Sementara privat, draw Deck/Discard, `lay_down`, penguncian, Discard, Ceki/Trap/Explosion, deck-end; tampilan timer, aksi otomatis, bot, overlay ambil alih 4 karakter; reconnect SSE + pemulihan sheet; pengaturan in-game + konfirmasi keluar.
+**Selesai:** test logika/gestur dan reduksi view lulus; match penuh 3–4 klien dari server berjalan sampai Ceki win, Explosion, dan Deck habis; skenario timeout saat terhubung, timeout saat terputus → bot, dan ambil alih kode diuji; tidak ada hint; reconnect di tengah arrange memulihkan sheet; typecheck/lint/test lulus.
 
-**M4. UI dasar dan ruang tunggu.**
-Token visual satu tempat, modul `i18n/id.ts`, hook SSE dengan sambung ulang, klaim host dari URL, F14 butir 1, 2, 6, 7. **Panggil skill desain di awal milestone ini** (lihat `WORKFLOW.md`).
-**Selesai:** `npm run build` lulus. Tiga sampai empat pemain dari sesi/peramban terpisah dapat join dan menekan Siap; host dapat memulai game saat semua siap (diperiksa oleh `scripts/smoke.ts` bagian ruang tunggu). Pemilik memverifikasi tampilan secara manual. Fungsi pembantu UI yang bersifat logika (pemetaan kode error ke teks, penyimpanan urutan Hand) punya unit test.
+**M12. Hasil, riwayat, latihan AI, polish, rilis APK, verifikasi deploy.**
+Layar Hasil (Ringkasan/Rincian Kartu, memimpin/juara, Siap Lanjut); Riwayat daftar/detail (Custom Room + Lawan AI, hanya game ber-pemenang); Lawan AI Easy lokal 3/4 pemain + riwayat lokal; polish aksesibilitas (44 dp, TalkBack, reduced motion, toast, i18n); APK release ditandatangani di GitHub Release; deploy Oracle Always Free (fallback GCP) + HTTPS tunnel/Caddy; verifikasi produksi.
+**Selesai:** seluruh F1–F10 terverifikasi; `typecheck`, `lint`, `test` lulus; APK di GitHub Releases terpasang dan terhubung ke server HTTPS terdeploy; 3–4 manusia memainkan satu game Custom Room penuh sampai juara; riwayat menampilkan game Custom Room dan Lawan AI; restart server saat match memulihkan permainan; tidak ada fitur Nanti yang terbangun; biaya 0.
 
-**M5. UI meja permainan inti.**
-F15: Hand dengan reorder (drag dan keyboard), Table dan pending semua pemain, Discard, Deck, giliran, aksi Ambil dari Deck, Ambil dari Discard, Turunkan, Tarik kembali, Buang. **Panggil skill desain di awal milestone ini.**
-**Selesai:** tiga peramban dapat memainkan match dari pembagian sampai Discard berulang, termasuk ambil dari Discard dengan penguncian dan Explosion. Test unit untuk logika penyusunan group dan pemetaan error lulus. Semua butir F15 dapat dicek manual pemilik.
+## 11. Definisi selesai v2
 
-**M6. UI Ceki, hasil, host saat AFK, akhir game.**
-Badge Ceki dan status koneksi, layar hasil match (F9, F10), layar akhir game, kontrol host (Lewati, Lepas kursi, Klaim kursi, Batalkan, Match berikutnya, Kembali ke ruang tunggu), banner koneksi putus.
-**Selesai:** satu game penuh dapat dimainkan dari ruang tunggu sampai layar akhir dan kembali ke ruang tunggu, dengan satu AFK yang ditangani host. Semua butir F14 terpenuhi.
-
-**M7. Konsistensi, polish, smoke end-to-end.**
-`scripts/smoke.ts` lengkap, `scripts/check-offline.ts`, perbaikan konsistensi teks UI, `prefers-reduced-motion`, aksesibilitas dasar, pemeriksaan batas `STYLE.md`, pembersihan kode.
-**Selesai:** `npm run typecheck`, `lint`, `test` (termasuk smoke 3 klien sampai game selesai dan offline check) lulus. Audit (Prompt 2 di `WORKFLOW.md`) tidak menyisakan temuan serius. Definisi selesai v1 (bagian 11) terpenuhi.
-
-## 11. Definisi selesai v1
-
-1. Semua milestone M0 sampai M7 berstatus selesai di `PROGRESS.md`.
-2. `npm run typecheck`, `npm run lint`, dan `npm test` lulus pada sesi terakhir.
-3. Tiga sampai empat orang dapat memainkan satu game penuh sampai ada pemenang lewat tunnel.
-4. Semua butir F1 sampai F15 yang bertanda Wajib lolos.
-5. Menghentikan server di tengah game lalu menjalankannya lagi melanjutkan game yang sama.
-6. Tidak ada request jaringan keluar dari server atau klien (diperiksa `check-offline`).
-7. Tidak ada fitur dari Non-goals atau "Nanti" yang terbangun.
+1. M8–M12 berstatus Selesai di `PROGRESS.md`.
+2. `typecheck`, `lint`, `test` lulus pada sesi terakhir; build APK release lulus di CI.
+3. APK dari GitHub Releases terpasang di Android dan 3–4 orang memainkan satu game Custom Room penuh sampai juara lewat HTTPS.
+4. Semua butir F1–F10 lulus.
+5. Siklus hostless terbukti: hitung mundur 5 detik + jeda pemain ke-4, "Siap Lanjut", timer 90 detik, aksi otomatis, bot, ambil alih 4 karakter, room dibakar.
+6. Riwayat tampil per identitas untuk tamu dan Google, mencakup Custom Room dan Lawan AI, hanya game ber-pemenang.
+7. Restart server di tengah match memulihkan state; tidak ada total skor tersimpan.
+8. Pemeriksaan jaringan keluar hanya mengizinkan Google OAuth/JWKS; tidak ada fitur dari Non-goals/Nanti yang terbangun.
+9. Biaya hosting 0 dan data user ada di direktori data yang bisa dikonfigurasi.
 
 ## 12. Nanti
 
-Tidak boleh dibangun di v1:
+Ditunda ke setelah v2; rincian di `docs/mobile/EXPERIMENTS.md`. Tidak boleh dibangun di v2:
 
-- Bot atau pemain komputer.
-- Lebih dari satu room atau satu game sekaligus.
-- Penonton.
-- Chat dan suara.
-- Timer giliran, giliran otomatis, atau aksi otomatis untuk AFK.
-- Kick di tengah game, pemindahan host, undo.
-- Hint Jago atau combo, peringatan Explosion, pengurutan atau pengelompokan Hand otomatis.
-- Antarmuka riwayat game, replay, atau statistik.
-- Desain mobile-first.
-- Konfigurasi aturan lewat UI.
+- Ajukan Banding; Deck reveal dan tab `Discard & Deck`; auto-sort Hand.
+- Audio/musik/SFX + slider audio; riwayat dummy; rank/Elo; replay.
+- AI Normal/Hard; Online publik/matchmaking; multi-room (>1 room aktif).
+- Chat/penonton; aturan yang bisa dikonfigurasi; merge akun tamu ke Google; pemilih bahasa.
+- Play Store, iOS, WebView/versi web baru; database terkelola.
 
 ## 13. Lampiran
 
-### A. Prompt untuk AI lain
-
-Tidak ada. Alur pemilik tidak memakai AI lain.
-
-### B. Fixture yang sengaja berantakan
-
-Semua di `fixtures/`, dibuat oleh agent, dipakai oleh test, dan dikomit.
-
-**Fixture A, `fixtures/cards-messy.json` (dibuat di M1).** Daftar teks kartu dengan hasil yang diharapkan. Valid: `" 10H "`, `"10h"`, `"10♥"`, `"kd"`, `"Kd"`, `" a♠ "`, `"As"`, `"j♦"`. Tidak valid: `"1h"`, `"11s"`, `"10"`, `"h"`, `""`, `"   "`, `"AA"`, `"10x"`, `"Q"`, `"0s"`, `"T♠"`, `"Kdd"`, `"10 h"`. Juga daftar id dengan duplikat untuk menguji penolakan duplikat di `classifyCombo`.
-
-**Fixture B, `fixtures/hands.json` (dibuat di M1).** Kumpulan kasus tepi dengan hasil yang diharapkan, masing-masing berisi Hand, Table final, target, dan hasil: 3♠5♠6♠ dengan target 4♠, 7♠, 2♠; J♥Q♥ dengan target K♥ dan 10♥; 9♠10♠ dengan target 8♠ dan J♠; 3 Ace dengan target Ace ke-4 tanpa Seri aktif; 2 Ace dengan target Ace ke-3 dengan dan tanpa Seri aktif; Reel 4 kartu non-Ace dengan target tanpa Seri aktif; Hand 9 kartu dengan pengelompokan tumpang tindih; Hand yang Ceki dengan K dikurangi kartu di Table pemain lain; Hand Reel tanpa Seri aktif yang tidak Ceki.
-
-**Fixture C, `fixtures/matches/*.json` (dibuat di M2).** Satu file per skenario berisi urutan deck tersuntik, daftar aksi, dan hasil yang diharapkan: (1) Ceki win dengan Trap (contoh 6.7 dan 6.9); (2) Ceki win dengan kartu terakhir Deck sebagai kartu dicari; (3) Explosion setelah mengambil tumpukan Discard besar, dengan pemain lain berisi combo mahal yang tetap 0; (4) Deck habis tanpa target valid di Discard; (5) pengambilan Discard dengan penguncian: susunan benar, susunan melanggar `lock_violated`; (6) Overtaken: empat kasus 6.11 sebagai deret match dengan total yang diharapkan; (7) game yang selesai karena dua pemain melewati 100 di match yang sama.
-
-**Fixture D, `fixtures/games/*.json` (dibuat di M3).** File game utuh untuk menguji pemulihan: (1) game 4 pemain berjalan dengan nama campuran (`  Budi  `, `Ayu 🙂`, `<b>x</b>`, tepat 20 karakter) dan 3 match, termasuk satu giliran dilewati host, satu kursi dilepas lalu diklaim, dan satu pending yang belum final saat file dimuat; (2) game selesai; (3) file rusak: JSON terpotong, event bertipe tidak dikenal, kartu ganda di dua Hand, `discarded` oleh kursi yang bukan gilirannya, `schemaVersion` tidak dikenal. Test memastikan file rusak dipindahkan (F12 butir 4) dan tidak pernah ditimpa.
-
-### C. Kode error dan teks
-
-Daftar kode error ada di 8.4. Teks Indonesia untuk setiap kode berada di `src/client/i18n/id.ts`.
+- `RULES_V2.md` — aturan domain hostless, timer, bot, takeover, room.
+- `DESIGN_MOBILE.md` — pointer ke arsip desain mobile v0.5; arsip lengkap ada di `design/arsip/DESIGN_MOBILE_v0.5.md`; `docs/mobile/DESIGN.md` — ringkasan visual aktif.
+- `docs/mobile/FLOWS.md` — alur layar; `docs/mobile/UI_GAPS.md` — celah desain vs implementasi.
+- `docs/mobile/ARCHITECTURE.md` — skema SQLite, API, auth, SSE, deploy; `docs/mobile/STACK.md` — keputusan stack.
+- `docs/mobile/EXPERIMENTS.md` — fitur Nanti/deferred; `docs/mobile/README.md` — indeks dokumen mobile.
+- Arsip web v1: branch `web-v1`, tag `v1.0-web` (`PRD.md`, `STYLE.md`, `AGENTS.md`); PRD v1 bagian 6.1–6.11 tetap acuan aturan yang tidak diganti.
+- `fixtures/` — fixture test; test memakai direktori data sementara dan tidak menyentuh data asli.

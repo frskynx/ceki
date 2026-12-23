@@ -20,7 +20,13 @@ export function chooseReplacementAction(
       : { ok: true, value: { type: 'draw_deck' } };
   }
 
-  if (match.turn.draw !== null) return { ok: false, error: 'wrong_phase' };
+  if (match.turn.draw !== null) {
+    const pendingGroups = match.pending?.seat === match.turn.seat ? match.pending.groups : [];
+    const draw = match.turn.draw;
+    const requiredGroupIsPending = pendingGroups.some((group) =>
+      group.includes(draw.target) && draw.jago.every((card) => group.includes(card)));
+    if (!requiredGroupIsPending) return { ok: false, error: 'wrong_phase' };
+  }
 
   const pending = new Set(match.pending?.seat === match.turn.seat ? match.pending.groups.flat() : []);
   const hand = (match.hands[match.turn.seat] ?? []).filter((card) => !pending.has(card));

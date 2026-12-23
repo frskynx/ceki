@@ -1,0 +1,11 @@
+export const BODY_LIMIT_BYTES = 16 * 1024;
+export const SSE_HEARTBEAT_MS = 15_000;
+export const SSE_CONNECTION_LIMIT = 8;
+export const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+export const GOOGLE_JWKS_TTL_MS = 60 * 60 * 1000;
+export const MAX_NAME_CODEPOINTS = 20;
+export const RATE_LIMIT_WINDOW_MS = 60_000;
+export const AUTH_RATE_LIMIT = 12;
+export const ROOM_RATE_LIMIT = 20;
+export const ACTION_RATE_LIMIT = 90;
+export const SSE_RATE_LIMIT = 12;

@@ -11,14 +11,17 @@
     "packages/*"
   ],
   "scripts": {
-    "build": "npm run build --workspace @ceki/engine",
-    "test": "vitest run",
-    "typecheck": "tsc --noEmit",
-    "lint": "eslint packages/engine/src"
+    "build": "npm run build:server",
+    "build:server": "npm run build --workspace @ceki/engine && npm run build --workspace @ceki/shared && npm run build --workspace @ceki/server",
+    "dev:server": "npm run dev --workspace @ceki/server",
+    "test": "npm run build --workspace @ceki/engine && npm run build --workspace @ceki/shared && vitest run",
+    "typecheck": "npm run build --workspace @ceki/engine && npm run build --workspace @ceki/shared && tsc --noEmit",
+    "lint": "eslint packages/engine/src packages/shared/src apps/server/src"
   },
   "devDependencies": {
     "@types/node": "22.20.7",
     "eslint": "9.39.5",
+    "tsx": "^4.23.16",
     "typescript": "5.9.3",
     "typescript-eslint": "8.74.0",
     "vite": "7.3.8",

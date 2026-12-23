@@ -6,6 +6,7 @@ export const DECK_SIZE = 52;
 export const TURN_TIMEOUT_MS = 90_000;
 export const TAKEOVER_CODE_LENGTH = 4;
 export const ROOM_CODE_LENGTH = 4;
+export const LOBBY_COUNTDOWN_MS = 5_000;
 
 export const HAND_LIMIT: Readonly<Record<PlayerCount, number>> = {
   3: 9,
@@ -57,6 +58,7 @@ export interface Rules {
   turnTimeoutMs: number;
   takeoverCodeLength: number;
   roomCodeLength: number;
+  lobbyCountdownMs: number;
 }
 
 export const DEFAULT_RULES: Readonly<Rules> = {
@@ -72,4 +74,5 @@ export const DEFAULT_RULES: Readonly<Rules> = {
   turnTimeoutMs: TURN_TIMEOUT_MS,
   takeoverCodeLength: TAKEOVER_CODE_LENGTH,
   roomCodeLength: ROOM_CODE_LENGTH,
+  lobbyCountdownMs: LOBBY_COUNTDOWN_MS,
 };

@@ -16,5 +16,6 @@
     "exactOptionalPropertyTypes": true,
     "types": ["node"]
   },
-  "include": ["packages/engine/src/**/*.ts", "vitest.config.ts"]
+  "include": ["packages/engine/src/**/*.ts", "packages/shared/src/**/*.ts", "apps/server/src/**/*.ts", "vitest.config.ts"],
+  "exclude": ["apps/server/dist", "packages/engine/dist", "packages/shared/dist", "node_modules", "src"]
 }

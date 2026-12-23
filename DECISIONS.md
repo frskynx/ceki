@@ -1,5 +1,12 @@
 # Keputusan
 
+## 2026-12-23 — Implementasi M9
+
+- Fastify 5 menjadi dependency runtime server yang diminta; SQLite memakai `node:sqlite` bawaan Node dan verifikasi RS256 memakai `node:crypto`, tanpa dependency database/auth tambahan. Tes Google memakai kunci/JWKS lokal; satu-satunya fetch runtime memakai URL JWKS Google tetap.
+- `rooms.turn_deadline_at` menyimpan deadline absolut giliran untuk pemulihan restart. Countdown lobby yang tersimpan saat restart direset; countdown baru dimulai setelah sesi asli kembali terhubung dan siap, sesuai persetujuan pemilik.
+- `Siap Lanjut`: setelah semua kursi manusia siap, server menyimpan deadline 5 detik pada `rooms.countdown_ends_at` sambil mempertahankan fase `results`; timer lalu memulai match berikutnya. Pemain yang sudah siap lalu terputus tidak membatalkan countdown dan kursinya mengikuti timer/bot saat match berjalan. Tidak ada perubahan skema tambahan atau endpoint baru.
+- Timeout cabang C membentuk pending Jago+target wajib sebelum bot memilih buangan; kebijakan bot mengizinkan buang hanya jika grup wajib itu sudah pending. Regresi engine dan integrasi menguji pemulihan kartu pending lain serta timeout kursi terputus.
+
 ## 2026-12-23 — Implementasi M8
 
 - Workspace npm aktif mencakup `packages/engine` dan `apps/server`; `@ceki/engine` diekspor dari hasil build `dist`, dan workspace server hanya berupa scaffold yang bergantung pada engine. Implementasi Fastify, timer, timeout, dan orkestrasi takeover tetap untuk M9.

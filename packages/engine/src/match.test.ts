@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import ceKiTrapFixture from '../../fixtures/matches/01-ceki-trap.json' with { type: 'json' };
-import lastDeckFixture from '../../fixtures/matches/02-last-deck-ceki.json' with { type: 'json' };
-import explosionFixture from '../../fixtures/matches/03-explosion.json' with { type: 'json' };
-import deckEmptyFixture from '../../fixtures/matches/04-deck-empty.json' with { type: 'json' };
-import lockingFixture from '../../fixtures/matches/05-locking.json' with { type: 'json' };
-import { DEFAULT_RULES, type PlayerCount } from '../shared/constants.js';
+import ceKiTrapFixture from '../../../fixtures/matches/01-ceki-trap.json' with { type: 'json' };
+import lastDeckFixture from '../../../fixtures/matches/02-last-deck-ceki.json' with { type: 'json' };
+import explosionFixture from '../../../fixtures/matches/03-explosion.json' with { type: 'json' };
+import deckEmptyFixture from '../../../fixtures/matches/04-deck-empty.json' with { type: 'json' };
+import lockingFixture from '../../../fixtures/matches/05-locking.json' with { type: 'json' };
+import { DEFAULT_RULES, type PlayerCount } from './constants.js';
 import type { FixtureAction } from './test-helpers.js';
 import { buildDeck } from './cards.js';
 import { applyEvent, completeDeck, parseCards, play, playFixtureAction, startTestGame } from './test-helpers.js';
-import { applyGameEvent, createPlayerEvent } from './match.js';
+import { createPlayerEvent } from './match.js';
 
 function fixturePlayerCount(count: number): PlayerCount {
   if (count !== 3 && count !== 4) throw new Error(`Invalid fixture player count: ${count}`);
@@ -39,7 +39,7 @@ function largeDiscardState(playerCount: PlayerCount): ReturnType<typeof startTes
       ...match,
       deck: match.deck.slice(discardStack.length),
       discard: cardsOnDiscard,
-      turn: { number: playerCount + 1, seat: 0, phase: 'draw', take: null },
+      turn: { number: playerCount + 1, seat: 0, phase: 'draw', draw: null, drewLastDeckCard: false },
     },
   };
 }
@@ -105,7 +105,7 @@ describe('M2 match transitions', () => {
         hands,
         table,
         pending: null,
-        turn: { number: 6, seat, phase: 'draw' as const, take: null },
+        turn: { number: 6, seat, phase: 'draw' as const, draw: null, drewLastDeckCard: false },
       },
     };
 
@@ -224,7 +224,7 @@ describe('M2 match transitions', () => {
     expect(state.matches[0]?.scores[1]?.combo).toBe(0);
   });
 
-  it('runs Fixture C4: an empty Deck ends immediately when the next player has no Jago target', () => {
+  it('runs Fixture C4: ends after discarding the last Deck card before the next turn', () => {
     const deck = completeDeck(deckEmptyFixture.deckPrefix);
     let state = startTestGame(fixturePlayerCount(deckEmptyFixture.playerCount), deck);
 
@@ -363,7 +363,7 @@ describe('M2 match transitions', () => {
         hands,
         table: { 0: [], 1: [], 2: [], 3: [] },
         pending: null,
-        turn: { number: 1, seat: 0, phase: 'arrange' as const, take: null },
+        turn: { number: 1, seat: 0, phase: 'arrange' as const, draw: null, drewLastDeckCard: false },
       },
     };
     const ended = applyEvent(arranged, {
@@ -374,35 +374,6 @@ describe('M2 match transitions', () => {
     expect(ended.matches[0]?.scores.map(({ total }) => total)).toEqual([-25, 0, 0, 0]);
   });
 
-  it('applies host events for skipping, release, claim, and cancellation', () => {
-    const original = startTestGame(3, completeDeck([]));
-    const originalHand = [...original.currentMatch!.hands[0]!];
-    let state = applyEvent(original, { type: 'turn_skipped', seat: 0, at: '2026-11-30T00:00:00.000Z' });
-    expect(state.currentMatch?.turn).toMatchObject({ number: 2, seat: 1, phase: 'draw' });
-    expect(state.currentMatch?.hands[0]).toEqual(originalHand);
-    expect(state.currentMatch?.deck).toEqual(original.currentMatch?.deck);
-
-    state = applyEvent(state, { type: 'seat_released', seat: 1, at: '2026-11-30T00:00:00.000Z' });
-    expect(state.seats[1]?.released).toBe(true);
-    state = applyEvent(state, {
-      type: 'seat_claimed',
-      seat: 1,
-      sessionId: 'replacement-session',
-      playerId: 'replacement-player',
-      at: '2026-11-30T00:00:00.000Z',
-    });
-    expect(state.seats[1]).toMatchObject({ released: false, sessionId: 'replacement-session' });
-
-    state = applyEvent(state, { type: 'seat_released', seat: 2, at: '2026-11-30T00:00:00.000Z' });
-    const duplicateClaim = applyGameEvent(state, {
-      type: 'seat_claimed', seat: 2, sessionId: 'session-0', playerId: 'player-0', at: '2026-11-30T00:00:00.000Z',
-    });
-    expect(duplicateClaim).toEqual({ ok: false, error: 'already_seated' });
-    state = applyEvent(state, { type: 'game_cancelled', at: '2026-11-30T00:00:00.000Z' });
-    expect(state.status).toBe('cancelled');
-    expect(createPlayerEvent(state, 1, { type: 'draw_deck' }, '2026-11-30T00:00:00.000Z'))
-      .toEqual({ ok: false, error: 'game_not_active' });
-  });
 
   it('rejects wrong-seat and wrong-phase actions without changing state', () => {
     const deck = completeDeck(ceKiTrapFixture.deckPrefix);

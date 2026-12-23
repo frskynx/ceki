@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import cardsFixture from '../../fixtures/cards-messy.json' with { type: 'json' };
+import cardsFixture from '../../../fixtures/cards-messy.json' with { type: 'json' };
 import { classifyCombo, isSeriActive } from './combos.js';
 import { parseCard, type CardId } from './cards.js';
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import handsFixture from '../../fixtures/hands.json' with { type: 'json' };
+import handsFixture from '../../../fixtures/hands.json' with { type: 'json' };
 import { validateDiscardTarget } from './jago.js';
 import { parseCard, type CardId } from './cards.js';
 

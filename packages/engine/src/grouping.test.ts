@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import handsFixture from '../../fixtures/hands.json' with { type: 'json' };
-import { DEFAULT_RULES } from '../shared/constants.js';
+import handsFixture from '../../../fixtures/hands.json' with { type: 'json' };
+import { DEFAULT_RULES } from './constants.js';
 import { canPartitionHand, groupHand } from './grouping.js';
 import { parseCard, type CardId } from './cards.js';
 

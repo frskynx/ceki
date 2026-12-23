@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { GameEvent } from '../shared/types.js';
+import type { GameEvent } from './types.js';
 import { createInitialGameState } from './game.js';
 import { applyGameEvent, createPlayerEvent } from './match.js';
 import { reduceGame } from './reducer.js';

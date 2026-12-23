@@ -1,5 +1,5 @@
-import { DEFAULT_RULES, type Rules } from '../shared/constants.js';
-import type { EngineResult, GameRecord, GameState } from '../shared/types.js';
+import { DEFAULT_RULES, type Rules } from './constants.js';
+import type { EngineResult, GameRecord, GameState } from './types.js';
 import { createInitialGameState } from './game.js';
 import { applyGameEvent } from './match.js';
 

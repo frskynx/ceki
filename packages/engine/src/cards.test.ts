@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import cardsFixture from '../../fixtures/cards-messy.json' with { type: 'json' };
+import cardsFixture from '../../../fixtures/cards-messy.json' with { type: 'json' };
 import { buildDeck, formatCard, parseCard } from './cards.js';
 
 describe('parseCard', () => {

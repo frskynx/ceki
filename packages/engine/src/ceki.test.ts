@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import handsFixture from '../../fixtures/hands.json' with { type: 'json' };
+import handsFixture from '../../../fixtures/hands.json' with { type: 'json' };
 import { findCekiCards } from './ceki.js';
 import { buildDeck, parseCard, type CardId } from './cards.js';
 import { isSeriActive } from './combos.js';

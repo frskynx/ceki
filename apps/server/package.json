@@ -1,0 +1,9 @@
+{
+  "name": "@ceki/server",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@ceki/engine": "0.1.0"
+  }
+}

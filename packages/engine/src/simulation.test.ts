@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_RULES, type PlayerCount, type Rules } from '../shared/constants.js';
-import type { GameEvent, GamePlayer, GameState } from '../shared/types.js';
+import { DEFAULT_RULES, type PlayerCount, type Rules } from './constants.js';
+import type { GameEvent, GamePlayer, GameState } from './types.js';
 import { buildDeck, getCardDetails, type CardId } from './cards.js';
 import { classifyCombo, isSeriActive } from './combos.js';
 import { groupHand } from './grouping.js';
+import { findJagoPairs } from './jago.js';
 import { applyGameEvent, canDiscardTarget, createPlayerEvent, type PlayerAction } from './match.js';
 import { reduceGame } from './reducer.js';
 import { createInitialGameState, nextStarterSeat } from './game.js';
@@ -63,13 +64,17 @@ function applyAction(
   return applied.value;
 }
 
-function drawDiscardTarget(state: GameState, seat: number): CardId | null {
+function drawDiscardTarget(
+  state: GameState,
+  seat: number,
+): { target: CardId; jago: readonly [CardId, CardId] } | null {
   const match = state.currentMatch!;
-  const legal = match.discard.flatMap((target) => {
-    const result = canDiscardTarget(state, seat, target);
-    return result.ok ? [{ target, cardCount: result.value.length }] : [];
-  });
-  return legal.sort((left, right) => left.cardCount - right.cardCount)[0]?.target ?? null;
+  const hand = match.hands[seat] ?? [];
+  const legal = match.discard.flatMap((target) => findJagoPairs(hand, target).flatMap(({ pair }) => {
+    const result = canDiscardTarget(state, seat, target, pair);
+    return result.ok ? [{ target, jago: pair, cardCount: result.value.length }] : [];
+  }));
+  return legal.sort((left, right) => left.cardCount - right.cardCount)[0] ?? null;
 }
 
 function chooseDiscardCard(
@@ -131,9 +136,9 @@ function advanceMatch(
       if (match.deck.length > 0) {
         state = applyAction(state, seat, { type: 'draw_deck' }, events, rules);
       } else {
-        const target = drawDiscardTarget(state, seat);
-        if (target === null) throw new Error('A deck-empty turn had no legal target and was not ended.');
-        state = applyAction(state, seat, { type: 'draw_discard', target }, events, rules);
+        const draw = drawDiscardTarget(state, seat);
+        if (draw === null) throw new Error('A deck-empty turn had no legal target and was not ended.');
+        state = applyAction(state, seat, { type: 'draw_discard', ...draw }, events, rules);
       }
       if (match.turn.number >= 4 && !sampled) {
         sample = state;
@@ -142,21 +147,16 @@ function advanceMatch(
       continue;
     }
 
-    const take = match.turn.take;
+    const draw = match.turn.draw;
     let discard: CardId;
-    if (take !== null) {
+    if (draw !== null) {
       const hand = match.hands[seat] ?? [];
-      const aces = hand.filter((card) => card !== take.target && getCardDetails(card)?.rank === 'A');
-      const fourAceGroup = take.target.startsWith('A') && aces.length === 3 ? [...aces, take.target] : null;
-      const lockedGroup = fourAceGroup ?? take.pairs
-        .map((pair) => [...pair, take.target])
-        .find((group) => {
-          const combo = classifyCombo(group);
-          return combo?.kind === 'seri' ||
-            (combo?.kind === 'reel' && (combo.fourAce === true || isSeriActive(match.table[seat] ?? [])));
-        });
-      if (!lockedGroup) {
-        throw new Error(`No lock group for seed ${seed}: ${JSON.stringify({ target: take.target, pairs: take.pairs, table: match.table[seat] })}`);
+      const aces = hand.filter((card) => card !== draw.target && getCardDetails(card)?.rank === 'A');
+      const fourAceGroup = draw.target.startsWith('A') && aces.length === 3 ? [...aces, draw.target] : null;
+      const lockedGroup = fourAceGroup ?? [...draw.jago, draw.target];
+      const combo = classifyCombo(lockedGroup);
+      if (combo === null || (combo.kind === 'reel' && combo.fourAce !== true && !isSeriActive(match.table[seat] ?? []))) {
+        throw new Error(`No lock group for seed ${seed}: ${JSON.stringify({ target: draw.target, jago: draw.jago, table: match.table[seat] })}`);
       }
       discard = chooseDiscardCard(state, seat, random, rules, lockedGroup);
       const remaining = (match.hands[seat] ?? [])
@@ -264,26 +264,31 @@ function expectCardInvariant(match: NonNullable<GameState['currentMatch']>): voi
 function assertViewDoesNotLeak(state: GameState): void {
   const match = state.currentMatch;
   if (match === null) throw new Error('Simulation sample has no match.');
-  const viewerSeat = match.turn.seat;
-  const viewer = state.seats[viewerSeat];
-  if (!viewer) throw new Error('Simulation sample has no viewer seat.');
-  const view = buildView({ state, sessionId: viewer.sessionId, hostSessionId: 'host-private-token' });
-  const serialized = JSON.stringify(view);
   const publicCards = new Set([
     ...match.discard,
     ...Object.values(match.table).flat(2),
-    ...(match.pending?.groups.flat() ?? []),
   ]);
 
-  for (const { seat, sessionId } of state.seats) {
-    expect(serialized).not.toContain(sessionId);
-    if (match.status !== 'running' || seat === viewerSeat) continue;
-    for (const card of match.hands[seat] ?? []) {
-      if (!publicCards.has(card)) expect(serialized).not.toContain(card);
+  for (const { seat: viewerSeat } of state.seats) {
+    const view = buildView({ state, viewerSeat });
+    const serialized = JSON.stringify(view);
+
+    expect(serialized).not.toContain('sessionId');
+    expect(serialized).not.toContain('pendingTrap');
+    expect(serialized).not.toContain('pairs');
+    expect(view.match).not.toHaveProperty('deck');
+
+    if (match.status === 'running') {
+      for (const { seat } of state.seats) {
+        if (seat === viewerSeat) continue;
+        for (const card of match.hands[seat] ?? []) {
+          if (!publicCards.has(card)) expect(serialized).not.toContain(card);
+        }
+      }
+      if (match.pending !== null && match.pending.seat !== viewerSeat) {
+        expect(view.players[match.pending.seat]).not.toHaveProperty('pending');
+      }
+      if (viewerSeat !== match.turn.seat) expect(view.match?.turn).not.toHaveProperty('draw');
     }
   }
-  expect(serialized).not.toContain('host-private-token');
-  expect(serialized).not.toContain('pendingTrap');
-  expect(serialized).not.toContain('pairs');
-  expect(view.match).not.toHaveProperty('deck');
 }

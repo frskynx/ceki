@@ -2,30 +2,30 @@ import tseslint from 'typescript-eslint';
 
 export default tseslint.config(
   {
-    ignores: ['dist/**', 'node_modules/**', 'coverage/**'],
+    ignores: ['dist/**', 'node_modules/**', 'coverage/**', 'src/**'],
   },
   ...tseslint.configs.recommended,
   {
-    files: ['src/engine/**/*.ts', 'src/server/**/*.ts'],
+    files: ['packages/engine/src/**/*.ts', 'apps/server/src/**/*.ts'],
     rules: {
       'no-restricted-properties': [
         'error',
         {
           object: 'Math',
           property: 'random',
-          message: 'Use crypto.randomInt for deck shuffling.',
+          message: 'Inject a secure random source; do not use Math.random.',
         },
       ],
     },
   },
   {
-    files: ['src/engine/**/*.ts'],
+    files: ['packages/engine/src/**/*.ts'],
     rules: {
       'no-restricted-imports': [
         'error',
         {
-          paths: ['fastify', 'react', 'node:fs', 'node:http'],
-          patterns: ['node:fs/**', 'node:http/**'],
+          paths: ['fastify', 'react', 'react-native'],
+          patterns: ['node:*'],
         },
       ],
     },

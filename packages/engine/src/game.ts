@@ -1,4 +1,4 @@
-import { DEFAULT_RULES, type PlayerCount, type Rules } from '../shared/constants.js';
+import { DEFAULT_RULES, DECK_SIZE, type PlayerCount, type Rules } from './constants.js';
 import type {
   EngineResult,
   GameEvent,
@@ -8,7 +8,7 @@ import type {
   MatchState,
   MatchResult,
   SeatState,
-} from '../shared/types.js';
+} from './types.js';
 import { buildDeck, isCardId, type CardId } from './cards.js';
 import { findCekiCards } from './ceki.js';
 import { scoreMatch } from './scoring.js';
@@ -31,22 +31,14 @@ export function createInitialGameState(
 
   const seats = [...players].sort((left, right) => left.seat - right.seat);
   const ids = new Set<string>();
-  const sessions = new Set<string>();
   for (const [index, player] of seats.entries()) {
-    if (
-      player.seat !== index ||
-      !player.playerId ||
-      !player.sessionId ||
-      ids.has(player.playerId) ||
-      sessions.has(player.sessionId)
-    ) {
+    if (player.seat !== index || !player.playerId || !player.name || ids.has(player.playerId)) {
       return { ok: false, error: 'invalid_game' };
     }
     ids.add(player.playerId);
-    sessions.add(player.sessionId);
   }
 
-  const stateSeats: SeatState[] = seats.map((player) => ({ ...player, released: false }));
+  const stateSeats: SeatState[] = seats.map((player) => ({ ...player }));
   return {
     ok: true,
     value: {
@@ -105,8 +97,8 @@ export function nextStarterSeat(state: GameState): number {
 
 function validFullDeck(deck: readonly string[]): boolean {
   const canonical = buildDeck();
-  return deck.length === canonical.length &&
-    new Set(deck).size === canonical.length &&
+  return deck.length === DECK_SIZE &&
+    new Set(deck).size === DECK_SIZE &&
     deck.every(isCardId) &&
     canonical.every((card) => deck.includes(card));
 }
@@ -145,7 +137,7 @@ function createMatch(
     hands,
     table,
     pending: null,
-    turn: { number: 1, seat: event.starterSeat, phase: 'draw', take: null },
+    turn: { number: 1, seat: event.starterSeat, phase: 'draw', draw: null, drewLastDeckCard: false },
     status: 'running',
     endReason: null,
     endSeat: null,
@@ -255,16 +247,5 @@ export function finishMatch(
     ...ranking,
     currentMatch: match,
     matches: [...state.matches, result],
-  };
-}
-
-export function updateSeat(state: GameState, seat: number, update: Partial<SeatState>): EngineResult<GameState> {
-  if (!state.seats.some((candidate) => candidate.seat === seat)) return { ok: false, error: 'invalid_event' };
-  return {
-    ok: true,
-    value: {
-      ...state,
-      seats: state.seats.map((candidate) => candidate.seat === seat ? { ...candidate, ...update } : candidate),
-    },
   };
 }

@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import overtakenFixture from '../../fixtures/matches/06-overtaken.json' with { type: 'json' };
-import winnerFixture from '../../fixtures/matches/07-simultaneous-winner.json' with { type: 'json' };
-import { DEFAULT_RULES } from '../shared/constants.js';
-import type { GameState, MatchScore, MatchState } from '../shared/types.js';
+import overtakenFixture from '../../../fixtures/matches/06-overtaken.json' with { type: 'json' };
+import winnerFixture from '../../../fixtures/matches/07-simultaneous-winner.json' with { type: 'json' };
+import { DEFAULT_RULES } from './constants.js';
+import type { GameState, MatchScore, MatchState } from './types.js';
 import { applyMatchScores, createInitialGameState, nextStarterSeat, rankedSeats } from './game.js';
 import { scoreMatch } from './scoring.js';
 import { parseCards, testPlayers } from './test-helpers.js';
@@ -54,7 +54,7 @@ function endedMatch(endReason: MatchState['endReason'], endSeat: number, hand: C
     hands: hand,
     table: { 0: [], 1: [], 2: [], 3: [] },
     pending: null,
-    turn: { number: 1, seat: endSeat, phase: 'draw', take: null },
+    turn: { number: 1, seat: endSeat, phase: 'draw', draw: null, drewLastDeckCard: false },
     status: 'ended',
     endReason,
     endSeat,

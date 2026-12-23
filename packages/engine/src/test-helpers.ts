@@ -1,8 +1,9 @@
-import { DEFAULT_RULES, type PlayerCount } from '../shared/constants.js';
-import type { GamePlayer, GameState } from '../shared/types.js';
+import { DEFAULT_RULES, type PlayerCount } from './constants.js';
+import type { GamePlayer, GameState } from './types.js';
 import { applyGameEvent, createPlayerEvent, type PlayerAction } from './match.js';
 import { createInitialGameState } from './game.js';
 import { buildDeck, parseCard, type CardId } from './cards.js';
+import { findJagoPairs } from './jago.js';
 
 export const TEST_TIME = '2026-11-30T00:00:00.000Z';
 
@@ -29,7 +30,6 @@ export function testPlayers(count: PlayerCount): GamePlayer[] {
   return Array.from({ length: count }, (_, seat) => ({
     seat,
     playerId: `player-${seat}`,
-    sessionId: `session-${seat}`,
     name: `Pemain ${seat}`,
   }));
 }
@@ -53,8 +53,19 @@ function createPlayerState(players: readonly GamePlayer[]): GameState {
   return result.value;
 }
 
-export function play(state: GameState, seat: number, action: PlayerAction): GameState {
-  const event = createPlayerEvent(state, seat, action, TEST_TIME);
+type TestPlayerAction = Exclude<PlayerAction, { type: 'draw_discard' }> |
+  { type: 'draw_discard'; target: CardId; jago?: readonly [CardId, CardId] };
+
+export function play(state: GameState, seat: number, action: TestPlayerAction): GameState {
+  let resolvedAction: PlayerAction = action as PlayerAction;
+  if (action.type === 'draw_discard' && action.jago === undefined) {
+    const hand = state.currentMatch?.hands[seat] ?? [];
+    const pair = findJagoPairs(hand, action.target)[0]?.pair;
+    if (pair === undefined) throw new Error('Fixture target has no Jago pair in Hand.');
+    resolvedAction = { ...action, jago: pair };
+  }
+
+  const event = createPlayerEvent(state, seat, resolvedAction, TEST_TIME);
   if (!event.ok) throw new Error(`Invalid test action ${action.type}: ${event.error}`);
   const next = applyGameEvent(state, event.value);
   if (!next.ok) throw new Error(`Could not apply test action ${action.type}: ${next.error}`);

@@ -1,7 +1,13 @@
 import { CARD_RANKS, getCardDetails, type CardId, type CardRank } from './cards.js';
 import { isSeriActive } from './combos.js';
 
-export type DiscardTargetError = 'too_early' | 'unknown_target' | 'no_jago' | 'reel_needs_seri';
+export type DiscardTargetError =
+  | 'too_early'
+  | 'unknown_target'
+  | 'no_jago'
+  | 'jago_required'
+  | 'jago_invalid'
+  | 'reel_needs_seri';
 
 export type DiscardTargetResult =
   | { ok: true; cards: CardId[] }
@@ -19,6 +25,7 @@ export interface DiscardTargetInput {
   target: CardId;
   turnNumber: number;
   playerCount: number;
+  jago?: readonly CardId[];
 }
 
 const NUMBER_RANKS = new Set<CardRank>(['2', '3', '4', '5', '6', '7', '8', '9', '10']);
@@ -90,9 +97,23 @@ export function validateDiscardTarget(input: DiscardTargetInput): DiscardTargetR
   if (targetIndex === -1) return { ok: false, code: 'unknown_target' };
 
   const completions = findJagoPairs(input.initialHand, input.target);
-  const hasSeri = completions.some(({ kind }) => kind === 'seri');
-  const hasReel = completions.some(({ kind }) => kind === 'reel');
-  if (!hasSeri && !hasReel) return { ok: false, code: 'no_jago' };
+  if (completions.length === 0) return { ok: false, code: 'no_jago' };
+
+  let selected = completions;
+  if (input.jago !== undefined) {
+    if (input.jago.length !== 2) return { ok: false, code: 'jago_required' };
+    if (
+      new Set(input.jago).size !== 2 ||
+      input.jago.some((card) => !input.initialHand.includes(card))
+    ) {
+      return { ok: false, code: 'jago_invalid' };
+    }
+    selected = findJagoPairs(input.jago, input.target);
+    if (selected.length === 0) return { ok: false, code: 'jago_invalid' };
+  }
+
+  const hasSeri = selected.some(({ kind }) => kind === 'seri');
+  const hasReel = selected.some(({ kind }) => kind === 'reel');
 
   if (
     hasReel &&

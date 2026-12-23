@@ -1,5 +1,11 @@
 # Keputusan
 
+## 2026-12-23 — Implementasi M8
+
+- Workspace npm aktif mencakup `packages/engine` dan `apps/server`; `@ceki/engine` diekspor dari hasil build `dist`, dan workspace server hanya berupa scaffold yang bergantung pada engine. Implementasi Fastify, timer, timeout, dan orkestrasi takeover tetap untuk M9.
+- Skrip root `typecheck`, `lint`, dan `test` hanya memeriksa engine v2; konfigurasi mengecualikan `src/` web v1 yang sudah dibekukan. `build` memverifikasi paket engine; baseline Node disetel `>=24.2`. Tooling yang dipakai dipin ke versi lockfile yang sudah ada dan dependensi runtime web v1 dikeluarkan dari root; tidak ada dependency baru.
+- Kebijakan bot engine hanya memilih aksi pengganti murni dengan RNG yang diinjeksi; timer dan cabang timeout/takeover tetap tanggung jawab server M9.
+
 ## 2026-12-23 — Mobile v2 (ADR)
 
 - **ADR-01 — Cabang mobile menggantikan web v1.** Keputusan web v1 (Vite/Fastify loopback/NPM/desktop 1280/tanpa login/tanpa bot) digantikan untuk branch `mobile`. Web v1 dipertahankan utuh di branch `web-v1` dan tag `v1.0-web`; `PRD.md`, `STYLE.md`, dan `AGENTS.md` web diarsipkan di sana. Di branch `mobile`, dokumen web lama sudah superseded oleh dokumen v2; `DESIGN_MOBILE.md` menjadi pointer/index dan salinan penuh v0.5 diarsipkan di `design/arsip/DESIGN_MOBILE_v0.5.md` dan `WORKFLOW.md` diberi catatan warisan web v1.

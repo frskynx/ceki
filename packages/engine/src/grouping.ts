@@ -1,4 +1,4 @@
-import { DEFAULT_RULES, type PointValues, type Rules } from '../shared/constants.js';
+import { DEFAULT_RULES, type PointValues, type Rules } from './constants.js';
 import { CARD_RANKS, CARD_SUITS, getCardDetails, type CardId, type CardRank } from './cards.js';
 import { classifyCombo, type ComboClassification } from './combos.js';
 

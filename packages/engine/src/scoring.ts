@@ -1,5 +1,5 @@
-import { DEFAULT_RULES, type PointValues, type Rules } from '../shared/constants.js';
-import type { GamePlayer, MatchScore, MatchState, SeatState } from '../shared/types.js';
+import { DEFAULT_RULES, type PointValues, type Rules } from './constants.js';
+import type { GamePlayer, MatchScore, MatchState, SeatState } from './types.js';
 import { getCardDetails, type CardId, type CardRank } from './cards.js';
 import { isSeriActive } from './combos.js';
 import { groupHand } from './grouping.js';

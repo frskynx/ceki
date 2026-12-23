@@ -10,11 +10,11 @@ M0–M7 selesai dan dibekukan di branch `web-v1` (tag `v1.0-web`). Tidak dikerja
 
 ## Mobile v2 (branch `mobile`)
 
-Status: belum ada kode yang dimulai. Pemecahan dokumen desain ke `docs/mobile/*` selesai pada sesi ini (DESIGN, FLOWS, ARCHITECTURE, UI_GAPS, EXPERIMENTS, README; STACK sudah ada) dan `PRD.md` v2 ditulis ulang.
+Status: M8 selesai. Monorepo aktif memakai `apps/server` dan `packages/engine`; engine v2 murni, amandemen aturan, kebijakan bot, simulasi, dan pemeriksaan workspace lulus. Server masih berupa scaffold untuk M9. Pemecahan dokumen desain ke `docs/mobile/*` (DESIGN, FLOWS, ARCHITECTURE, UI_GAPS, EXPERIMENTS, README; STACK sudah ada) dan `PRD.md` v2 tetap menjadi acuan.
 
 | Milestone | Status | Catatan |
 |---|---|---|
-| M8 — Monorepo + engine v2 murni | Belum mulai | Amandemen aturan, Jago manual, pending privat, `lay_down`, deck-end, bot, test/simulasi. |
+| M8 — Monorepo + engine v2 murni | Selesai | Workspace `apps/server`/`packages/engine`; Jago manual, pending privat, `lay_down`, deck-end, kebijakan bot; typecheck/lint/build lulus, 153 test lulus termasuk simulasi 200 game 3/4 pemain. |
 | M9 — Server v2 + SQLite + auth + room hostless + riwayat | Belum mulai | Fastify 5/Node 24, `node:sqlite` WAL, Google/tamu, kode room, timer/bot/takeover, API riwayat, SSE, siap deploy. |
 | M10 — Mobile shell/auth/menu/room/ruang tunggu/pengaturan | Belum mulai | Expo, auth Google/tamu, menu, Custom Room, ruang tunggu, pengaturan, APK pertama lewat CI. |
 | M11 — Meja v0.5 + Turunkan langsung + Sheet Susun + timer/bot/reconnect | Belum mulai | Meja v0.5, Jago manual, Sheet Susun, `lay_down`, timeout, bot, overlay ambil alih, reconnect. |

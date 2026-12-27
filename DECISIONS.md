@@ -34,7 +34,8 @@
 
 - Workflow Android mencetak hanya SHA-1 sertifikat release memakai `keytool -storepass:env`; material keystore dan password tetap rahasia. Fingerprint diperlukan untuk mengikat OAuth Android ke sertifikat yang dipakai APK rilis, sementara keystore hanya tersedia di GitHub Actions.
 - Langkah decode dan cetak SHA-1 dipindah tepat setelah setup Java, sebelum validasi URL API, supaya fingerprint tetap bisa dibaca meski konfigurasi server belum ada. `sed` mengonsumsi seluruh output `keytool` agar pipeline tidak berhenti karena pembaca keluar terlalu dini; file keystore sementara dihapus lewat langkah `always()`.
-- Repository Actions Variable publik `EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID` diisi dengan Client ID yang diberikan pemilik; Secret tidak dibaca atau diubah. Belum ada `EXPO_PUBLIC_CEKI_API_URL`, dan workflow belum ada di branch GitHub remote, jadi fingerprint rilis dan artifact CI belum dapat dihasilkan sampai pemilik push perubahan dan menyediakan URL API HTTPS.
+- Variable Actions untuk Google Client ID sebelumnya diisi dengan ID yang diberikan pemilik; setelah OAuth Android client rilis dibuat, variable itu harus menunjuk ke ID rilis. Workflow sudah dipush ke `mobile` lewat `4e429fe`; run `52102864154` membuktikan cache Gradle gagal karena wrapper belum dibuat CNG, sehingga cache opsional dihapus pada `3a10c21`.
+- Run CI `52103045910` melewati setup Java, signing, `npm ci`, typecheck, lint, dan test. SHA-1 sertifikat rilis yang dicetak CI: `01:41:E1:EA:CA:BD:68:40:3F:9F:80:D2:BB:11:89:25:E1:A6:AB:42`. Run berhenti pada konfigurasi publik karena `EXPO_PUBLIC_CEKI_API_URL` belum ditetapkan; APK/artifact belum terbentuk. Password/isi keystore tidak dibaca atau dicetak.
 
 ## 2026-12-23 — Implementasi M9
 

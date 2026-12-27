@@ -125,6 +125,16 @@ npm run dev:mobile
 npm run build:apk
 ```
 
+### 3.1 Eksekusi agent hemat waktu dan RAM
+
+- Untuk pembacaan/status yang independen, kumpulkan dalam satu pemanggilan tool paralel; jangan membuat satu panggilan berurutan per file/command bila tidak ada dependensi. Jangan menunggu output panjang dari test/build di foreground.
+- Jalankan validasi wajib satu kali setelah perubahan kode terakhir lewat `sh scripts/milestone-checks.sh start`. Perintah langsung kembali; lanjutkan pekerjaan independen (audit file, cek konfigurasi, atau menyiapkan laporan) selama run aktif, lalu panggil `sh scripts/milestone-checks.sh status <run-directory>` satu kali saat hasil dibutuhkan. Jangan polling berulang atau membaca log yang lulus. Status memberi durasi dan exit code; hanya buka log command yang gagal. `flock` mengunci satu run dan melepaskan lock otomatis ketika worker berhenti. Jangan mulai run kedua sebelum state `complete` atau `complete-with-failures`.
+- Saat memperbaiki kegagalan, jalankan tes terkecil yang mencakup perubahan untuk diagnosis, bukan seluruh suite; setelah perbaikan selesai, jalankan satu putaran wajib final. Jangan ulangi suite tanpa perubahan relevan. `npm install` hanya jika manifest/lockfile memang berubah.
+- Jangan menjalankan validasi penuh paralel dengan Gradle/APK atau memulai emulator. Sebelum kerja Android, cek `nproc`, `free -h`, `df -h /`, dan `adb devices`; gunakan emulator yang sudah hidup, maksimal satu, dan jangan membuat AVD baru. Jika RAM tersedia di bawah 6 GiB atau ruang filesystem root di bawah 10 GiB, jangan boot emulator baru atau build Gradle lokal; pilih test/API dan CI jarak jauh. Jika emulator gagal/menutup sendiri, ambil satu log dan beralih ke test tanpa perangkat; jangan mengulang boot berkali-kali.
+- Batas tersebut adalah pagar konservatif, bukan jaminan kapasitas. Pada 2026-12-27 snapshot awal menunjukkan RAM 15 GiB dengan 4.4 GiB tersedia, root 7.1 GiB bebas, dan QEMU sekitar 4.8 GiB RSS; pengukuran ulang saat M10 berlanjut menunjukkan 3.6 GiB tersedia, root 7.0 GiB bebas, dan QEMU sekitar 4.3 GiB RSS. Ukur ulang sebelum setiap build karena angka berubah.
+- Jika `adb` tidak ditemukan di `PATH`, jangan langsung instal ulang: di laptop pemilik binary terpasang di `/home/asus/Android/Sdk/platform-tools/adb`; untuk mesin lain gunakan `"$ANDROID_SDK_ROOT/platform-tools/adb"` bila `ANDROID_SDK_ROOT` sudah diatur.
+- Runner mencegah tool call menunggu output, tidak mempercepat komputasi test. Batas hardware saat ini di bawah pagar build lokal; jangan menjalankan build APK/Gradle atau memulai AVD tambahan. Jangan tampilkan nilai secret dari environment/log ke output atau chat.
+
 ## 4. Peta milestone dan estimasi cek manual
 
 Estimasi di bawah hanya untuk **cek manual pemilik**, bukan waktu pengerjaan agent.

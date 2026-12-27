@@ -8,15 +8,18 @@
   },
   "workspaces": [
     "apps/server",
+    "apps/mobile",
     "packages/*"
   ],
   "scripts": {
     "build": "npm run build:server",
     "build:server": "npm run build --workspace @ceki/engine && npm run build --workspace @ceki/shared && npm run build --workspace @ceki/server",
     "dev:server": "npm run dev --workspace @ceki/server",
-    "test": "npm run build --workspace @ceki/engine && npm run build --workspace @ceki/shared && vitest run",
-    "typecheck": "npm run build --workspace @ceki/engine && npm run build --workspace @ceki/shared && tsc --noEmit",
-    "lint": "eslint packages/engine/src packages/shared/src apps/server/src"
+    "dev:mobile": "npm run build --workspace @ceki/engine && npm run build --workspace @ceki/shared && npm run start --workspace @ceki/mobile",
+    "build:apk": "npm run build --workspace @ceki/engine && npm run build --workspace @ceki/shared && npm run build:apk --workspace @ceki/mobile",
+    "test": "npm run build --workspace @ceki/engine && npm run build --workspace @ceki/shared && vitest run && npm run test --workspace @ceki/mobile",
+    "typecheck": "npm run build --workspace @ceki/engine && npm run build --workspace @ceki/shared && tsc --noEmit && npm run typecheck --workspace @ceki/mobile",
+    "lint": "eslint packages/engine/src packages/shared/src apps/server/src apps/mobile/app apps/mobile/plugins apps/mobile/src apps/mobile/app.config.ts"
   },
   "devDependencies": {
     "@types/node": "22.20.7",

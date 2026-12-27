@@ -1,5 +1,37 @@
 # Keputusan
 
+## 2026-12-27 — Lawan AI Easy tetap di M12
+
+- Atas arahan pemilik untuk memilih opsi paling sederhana tanpa menghilangkan Lawan AI Easy: jangan tampilkan item menu M10 yang hanya membuka pesan belum siap. Tambahkan kembali menu saat gameplay Easy benar-benar berfungsi di M12; scope Easy tetap ada di PRD/PROGRESS M12. Sampai itu terlaksana, checklist menu M10 yang menyebut Lawan AI dapat diakses adalah deviasi terbuka dan M10 tidak boleh ditandai selesai.
+
+## 2026-12-27 — Validasi milestone non-blocking dan batas resource Android
+
+- Menambahkan `scripts/milestone-checks.sh` tanpa dependency proyek: `typecheck`, `lint`, dan `test` berjalan satu per satu di background dengan log privat per command di `/tmp`; proses memakai `flock` bawaan Linux agar lock dilepas otomatis, dan status merangkum durasi/exit code. Jalankan sekali, lanjutkan pekerjaan independen, lalu cek status sekali; jangan polling atau menjalankan command wajib paralel.
+- Pada mesin ini snapshot 2026-12-27 menunjukkan 8 logical CPU, 15 GiB RAM dengan 4.4 GiB available, root tersisa 7.1 GiB, dan QEMU aktif sekitar 4.8 GiB RSS. Karena itu tidak boot emulator tambahan dan tidak menjalankan Gradle/APK lokal bersamaan dengan test; `WORKFLOW.md` mencatat pagar awal 6 GiB RAM available / 10 GiB disk free dan wajib ukur ulang.
+- Pengukuran ulang saat melanjutkan M10: sekitar 3.6 GiB RAM available, 7.0 GiB root bebas; emulator yang sudah berjalan memakai sekitar 4.3 GiB RSS. Tetap gunakan emulator itu saja dan jangan jalankan Gradle/APK lokal atau bundling Metro ulang.
+- `apps/mobile/jest.config.cjs` memetakan `react` ke salinan workspace app. Test renderer yang ter-hoist di root sebelumnya memuat React 19.3.1 sementara Expo SDK 59 mengharapkan React 19.3.0; satu salinan membuat test UI bisa mount dengan benar tanpa mengganti versi dependency.
+- Langkah fingerprint CI memakai `set -o pipefail` agar kegagalan `keytool` tidak tertutup oleh `sed` yang sukses.
+
+## 2026-12-27 — Batas waktu test integrasi
+
+- Vitest menggunakan batas test dan hook 30 detik. Putaran penuh pertama timeout pada satu test room (1 dari 179); test yang sama lulus sendiri dalam 18,62 detik dan putaran penuh serial berikutnya lulus 179/179 test server/engine serta 20/20 test mobile tanpa perubahan. Batas 30 detik dipertahankan agar timeout nyata tidak tertutup.
+
+## 2026-12-23 — Implementasi M10 tahap 1
+
+- CNG menambahkan release signing ke `app/build.gradle` melalui config plugin lokal; Gradle hanya memakai variabel environment signing di CI dan menolak tugas APK/AAB release bila signing tidak tersedia, tanpa fallback ke debug key. `versionCode` mengikuti `GITHUB_RUN_NUMBER`, `versionName` mengikuti tag `v*` atau versi CI; workflow menyimpan APK sebagai artifact saja dan belum membuat GitHub Release.
+- Menu M10 tetap menampilkan Lawan AI, Custom Room, Riwayat, dan Pengaturan sesuai acceptance; daftar Riwayat Custom Room yang tersedia tetap terbatas, sedangkan detail Riwayat dan gameplay AI lengkap berada di M12. Tidak menambah `expo-system-ui`; permukaan aplikasi memakai warna eksplisit dari token dan opsi system UI tidak diperlukan.
+
+## 2026-12-23 — Implementasi M10 tahap 2
+
+- Google sign-in memakai authorization code + PKCE, ditukar di aplikasi menjadi ID token sebelum dikirim ke endpoint sesi M9; konfigurasi menggunakan client ID dan URL API publik melalui Expo config, tanpa menaruh Client Secret di APK.
+- Build release CI membaca signing dari Actions Secrets dan konfigurasi publik dari Actions Variables; workflow hanya mengunggah APK artifact dan tidak membuat GitHub Release pada M10.
+
+## 2026-12-27 — Fingerprint signing release di CI
+
+- Workflow Android mencetak hanya SHA-1 sertifikat release memakai `keytool -storepass:env`; material keystore dan password tetap rahasia. Fingerprint diperlukan untuk mengikat OAuth Android ke sertifikat yang dipakai APK rilis, sementara keystore hanya tersedia di GitHub Actions.
+- Langkah decode dan cetak SHA-1 dipindah tepat setelah setup Java, sebelum validasi URL API, supaya fingerprint tetap bisa dibaca meski konfigurasi server belum ada. `sed` mengonsumsi seluruh output `keytool` agar pipeline tidak berhenti karena pembaca keluar terlalu dini; file keystore sementara dihapus lewat langkah `always()`.
+- Repository Actions Variable publik `EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID` diisi dengan Client ID yang diberikan pemilik; Secret tidak dibaca atau diubah. Belum ada `EXPO_PUBLIC_CEKI_API_URL`, dan workflow belum ada di branch GitHub remote, jadi fingerprint rilis dan artifact CI belum dapat dihasilkan sampai pemilik push perubahan dan menyediakan URL API HTTPS.
+
 ## 2026-12-23 — Implementasi M9
 
 - Fastify 5 menjadi dependency runtime server yang diminta; SQLite memakai `node:sqlite` bawaan Node dan verifikasi RS256 memakai `node:crypto`, tanpa dependency database/auth tambahan. Tes Google memakai kunci/JWKS lokal; satu-satunya fetch runtime memakai URL JWKS Google tetap.

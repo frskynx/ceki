@@ -3,3 +3,10 @@ data/
 dist/
 node_modules/
 coverage/
+apps/mobile/android/
+apps/mobile/ios/
+apps/mobile/.expo/
+apps/mobile/.env*
+/.tmp-jdk17/
+apps/mobile/m10-*.png
+apps/mobile/.m10-lobby-driver.mjs

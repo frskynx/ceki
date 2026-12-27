@@ -1,5 +1,19 @@
 # Keputusan
 
+## 2026-12-28 — Verifikasi login Google dan pemetaan error exchange
+
+- Login Google nyata terverifikasi setelah masalah DNS pada perangkat uji diperbaiki: aplikasi rilis mengirim `POST /api/auth/google` dan server membalas 200, lalu profil Google tampil di menu. Tidak ada perubahan pada kontrak API, aturan domain, atau penambahan Client Secret; Android Client ID publik tetap `981937588885-fo6j3lv3dgmut2o5gtucsj9li941p6e1.apps.googleusercontent.com`.
+- Kegagalan menukar authorization code di aplikasi kini dibedakan dari kegagalan verifikasi server: `GoogleExchangeError` ditampilkan sebagai `id.auth.exchangeFailed`, sedangkan error API tetap memakai `messageForApiError`. Tidak ada kode/token/verifier yang dicatat.
+
+## 2026-12-28 — Cache Gradle di Android CI
+
+- Workflow `Android APK` memakai `actions/cache@v4` untuk `~/.gradle/caches` dan `~/.gradle/wrapper` dengan kunci dari `package-lock.json`, `app.config.ts`, dan plugin lokal. Berbeda dari cache `setup-java` sebelumnya, langkah ini tidak memerlukan file Gradle wrapper sebelum CNG dan berhasil direstorasi pada run `52151662431`.
+
+## 2026-12-28 — Bukti verifikasi M10 dan batas perangkat
+
+- Bukti M10 memakai perangkat fisik Samsung SM_A566B (`RRCY300LFYK`) dengan APK rilis CI `0.1.0-ci.5`; emulator tidak dipakai karena AVD menutup sendiri di mesin pemilik. Sesi pemain ke-3/ke-4 untuk uji hitung mundur adalah sesi tamu dan SSE independen dari server M9 sementara, bukan perangkat kedua; gameplay Meja tetap di M11.
+- Tile `Bermain Publik` berlabel `Segera hadir` dipertahankan sebagai pengecualian checklist M10 sesuai arahan chat pemilik terbaru; tidak ada endpoint atau matchmaking yang ditambahkan.
+
 ## 2026-12-27 — Arahan terbaru pemilik untuk menu M10
 
 - Menindaklanjuti chat pemilik 2026-12-27: sediakan akses Lawan AI dan pilihan 3/4 pemain saja; gameplay Easy tetap di M12. Tambahkan tile `Bermain Publik` statis/nonaktif dengan teks `Segera hadir`, tanpa endpoint atau matchmaking. Arahan ini menggantikan keputusan sebelumnya untuk menyembunyikan akses Lawan AI; aturan domain dan kontrak API tidak berubah.

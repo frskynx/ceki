@@ -1,5 +1,13 @@
 # Keputusan
 
+## 2026-12-27 — Arahan terbaru pemilik untuk menu M10
+
+- Menindaklanjuti chat pemilik 2026-12-27: sediakan akses Lawan AI dan pilihan 3/4 pemain saja; gameplay Easy tetap di M12. Tambahkan tile `Bermain Publik` statis/nonaktif dengan teks `Segera hadir`, tanpa endpoint atau matchmaking. Arahan ini menggantikan keputusan sebelumnya untuk menyembunyikan akses Lawan AI; aturan domain dan kontrak API tidak berubah.
+
+## 2026-12-27 — Callback OAuth Android tidak dinavigasikan Expo Router
+
+- URI Google memakai path `/oauthredirect`, yang bukan halaman aplikasi. `app/+native-intent.ts` menahan callback yang cocok dengan URI terkonfigurasi (mengembalikan `null`) agar `expo-auth-session` tetap memprosesnya dan URL aplikasi lain tetap diteruskan. Tidak menambah dependency.
+
 ## 2026-12-27 — API lokal untuk artifact uji M10
 
 - Build branch M10 memakai `http://localhost:8789` bila `EXPO_PUBLIC_CEKI_API_URL` belum diatur. Manifest mengizinkan cleartext hanya pada artifact uji loopback tersebut; perangkat Android mengakses server M9 sementara melalui USB port reverse dan direktori data sementara. Build bertag tetap mewajibkan URL HTTPS; deploy publik tetap di M12.

@@ -29,6 +29,10 @@ export const id = {
     googleCaption: 'Akun Google',
     googleBadge: 'Google',
     signIn: 'Masuk dengan Google',
+    ai: 'Lawan AI',
+    aiSubtitle: 'Latihan lokal · 3 atau 4 pemain',
+    publicPlay: 'Bermain Publik',
+    publicPlaySubtitle: 'Segera hadir',
 
     room: 'Custom Room',
     roomSubtitle: 'Buat room atau gabung dengan kode',
@@ -36,6 +40,12 @@ export const id = {
     historySubtitle: 'Game Custom Room yang selesai',
     settings: 'Pengaturan',
     settingsSubtitle: 'Akun dan preferensi perangkat',
+  },
+  ai: {
+    title: 'Lawan AI',
+    description: 'Latihan lokal tanpa room.',
+    playerCount: 'Jumlah pemain',
+    players: (count: number) => `${count} pemain`,
   },
   auth: {
     title: 'Akun Google',

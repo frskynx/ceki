@@ -34,19 +34,32 @@ describe('main menu profile and options', () => {
     jest.mocked(router.push).mockClear();
   });
 
-  it('shows guest identity, Google sign-in, and only implemented menu options', () => {
+  it('shows guest identity, Google sign-in, and the M10 menu entries', () => {
     renderMenu();
 
     expect(screen.getByText('Tamu Lokal')).toBeTruthy();
     expect(screen.getByText(id.menu.guestCaption)).toBeTruthy();
     fireEvent.press(screen.getByRole('button', { name: id.menu.signIn }));
     expect(router.push).toHaveBeenCalledWith('/auth');
-    expect(screen.queryByText('Lawan AI')).toBeNull();
-    expect(screen.queryByText('Latihan lokal belum termasuk dalam shell M10 ini.')).toBeNull();
+    const aiEntry = screen.getByRole('button', { name: `${id.menu.ai}. ${id.menu.aiSubtitle}` });
+    fireEvent.press(aiEntry);
+    expect(router.push).toHaveBeenCalledWith('/ai');
+    expect(screen.getByText(id.menu.publicPlay)).toBeTruthy();
     expect(screen.getByText(id.menu.room)).toBeTruthy();
     expect(screen.getByText(id.menu.history)).toBeTruthy();
     expect(screen.getByText(id.menu.settings)).toBeTruthy();
-    expect(screen.queryByText(/online|segera/i)).toBeNull();
+    expect(screen.queryByText(/online/i)).toBeNull();
+  });
+
+  it('shows the static public-play item as disabled', () => {
+    renderMenu();
+
+    const publicPlay = screen.getByRole('button', {
+      name: `${id.menu.publicPlay}. ${id.menu.publicPlaySubtitle}`,
+    });
+    expect(publicPlay.props.accessibilityState).toEqual({ disabled: true });
+    fireEvent.press(publicPlay);
+    expect(router.push).not.toHaveBeenCalled();
   });
 
   it('shows the Google account status and omits guest sign-in', () => {

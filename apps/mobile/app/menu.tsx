@@ -11,17 +11,25 @@ import { colors, elevation, fontFamily, radii, spacing, strokes, textSize, touch
 interface MenuItemProps {
   title: string;
   subtitle: string;
-  onPress: () => void;
+  onPress?: () => void;
   primary?: boolean;
+  disabled?: boolean;
 }
 
-function MenuItem({ title, subtitle, onPress, primary = false }: MenuItemProps) {
+function MenuItem({ title, subtitle, onPress, primary = false, disabled = false }: MenuItemProps) {
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={`${title}. ${subtitle}`}
+      accessibilityState={{ disabled }}
+      disabled={disabled}
       onPress={onPress}
-      style={({ pressed }) => [styles.menuItem, primary && styles.menuPrimary, pressed && styles.pressed]}
+      style={({ pressed }) => [
+        styles.menuItem,
+        primary && styles.menuPrimary,
+        disabled && styles.menuDisabled,
+        pressed && !disabled && styles.pressed,
+      ]}
     >
       <Text style={styles.menuTitle}>{title}</Text>
       <Text style={styles.menuSubtitle}>{subtitle}</Text>
@@ -57,6 +65,8 @@ export default function MenuRoute() {
         <Text style={styles.connectionText}>{connected ? id.common.connected : id.common.disconnected}</Text>
       </View>
 
+      <MenuItem title={id.menu.ai} subtitle={id.menu.aiSubtitle} onPress={() => router.push('/ai')} />
+      <MenuItem title={id.menu.publicPlay} subtitle={id.menu.publicPlaySubtitle} disabled />
       <MenuItem title={id.menu.room} subtitle={id.menu.roomSubtitle} onPress={() => router.push('/room')} primary />
       <MenuItem title={id.menu.history} subtitle={id.menu.historySubtitle} onPress={() => router.push('/history')} />
       <MenuItem title={id.menu.settings} subtitle={id.menu.settingsSubtitle} onPress={() => router.push('/settings')} />
@@ -152,6 +162,11 @@ const styles = StyleSheet.create({
   },
   menuPrimary: {
     backgroundColor: colors.yellow,
+  },
+  menuDisabled: {
+    backgroundColor: colors.disabledBg,
+    elevation: 0,
+    opacity: 0.72,
   },
   menuTitle: {
     color: colors.ink,

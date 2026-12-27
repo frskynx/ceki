@@ -33,7 +33,6 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-          cache: gradle
 
       - name: Prepare release keystore
         if: ${{ github.event_name != 'pull_request' }}

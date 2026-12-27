@@ -4,6 +4,10 @@
 
 - Atas arahan pemilik untuk memilih opsi paling sederhana tanpa menghilangkan Lawan AI Easy: jangan tampilkan item menu M10 yang hanya membuka pesan belum siap. Tambahkan kembali menu saat gameplay Easy benar-benar berfungsi di M12; scope Easy tetap ada di PRD/PROGRESS M12. Sampai itu terlaksana, checklist menu M10 yang menyebut Lawan AI dapat diakses adalah deviasi terbuka dan M10 tidak boleh ditandai selesai.
 
+## 2026-12-27 — CNG dan cache Gradle di Android CI
+
+- Hapus `setup-java` Gradle cache sebelum CNG membuat folder Android: action tersebut memerlukan file Gradle wrapper yang memang tidak disimpan di repo. Cache opsionalnya dihentikan agar setup CI tidak gagal sebelum Expo prebuild.
+
 ## 2026-12-27 — Validasi milestone non-blocking dan batas resource Android
 
 - Menambahkan `scripts/milestone-checks.sh` tanpa dependency proyek: `typecheck`, `lint`, dan `test` berjalan satu per satu di background dengan log privat per command di `/tmp`; proses memakai `flock` bawaan Linux agar lock dilepas otomatis, dan status merangkum durasi/exit code. Jalankan sekali, lanjutkan pekerjaan independen, lalu cek status sekali; jangan polling atau menjalankan command wajib paralel.

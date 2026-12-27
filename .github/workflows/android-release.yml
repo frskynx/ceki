@@ -83,22 +83,37 @@ jobs:
           fi
           printf 'name=%s\ncode=%s\n' "$version_name" "$GITHUB_RUN_NUMBER" >> "$GITHUB_OUTPUT"
 
-      - name: Validate public app configuration
+      - name: Resolve Android app configuration
+        id: app_config
         if: ${{ github.event_name != 'pull_request' }}
         env:
           EXPO_PUBLIC_CEKI_API_URL: ${{ vars.EXPO_PUBLIC_CEKI_API_URL }}
           EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID: ${{ vars.EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID }}
         shell: bash
         run: |
-          if [[ -z "$EXPO_PUBLIC_CEKI_API_URL" || "$EXPO_PUBLIC_CEKI_API_URL" != https://* ]]; then
-            printf '%s\n' 'Set repository variable EXPO_PUBLIC_CEKI_API_URL to the public HTTPS API URL.' >&2
-            exit 1
-          fi
           if [[ -z "$EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID" || "$EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID" != *.apps.googleusercontent.com ]]; then
             printf '%s\n' 'Set repository variable EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID to the Android OAuth client ID.' >&2
             exit 1
           fi
 
+          api_url="$EXPO_PUBLIC_CEKI_API_URL"
+          local_api_test=false
+          if [[ "$GITHUB_REF_TYPE" == "tag" ]]; then
+            if [[ "$api_url" != https://* ]]; then
+              printf '%s\n' 'Release tags require EXPO_PUBLIC_CEKI_API_URL to be a public HTTPS API URL.' >&2
+              exit 1
+            fi
+          elif [[ -z "$api_url" ]]; then
+            api_url='http://localhost:8789'
+            local_api_test=true
+          elif [[ "$api_url" == 'http://localhost:8789' ]]; then
+            local_api_test=true
+          elif [[ "$api_url" != https://* ]]; then
+            printf '%s\n' 'Branch builds accept HTTPS API URLs or the local M9 test endpoint http://localhost:8789.' >&2
+            exit 1
+          fi
+
+          printf 'api_url=%s\nlocal_api_test=%s\n' "$api_url" "$local_api_test" >> "$GITHUB_OUTPUT"
 
       - name: Build signed release APK
         if: ${{ github.event_name != 'pull_request' }}
@@ -108,8 +123,9 @@ jobs:
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
           CEKI_ANDROID_VERSION_NAME: ${{ steps.version.outputs.name }}
           CEKI_ANDROID_VERSION_CODE: ${{ steps.version.outputs.code }}
-          EXPO_PUBLIC_CEKI_API_URL: ${{ vars.EXPO_PUBLIC_CEKI_API_URL }}
+          EXPO_PUBLIC_CEKI_API_URL: ${{ steps.app_config.outputs.api_url }}
           EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID: ${{ vars.EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID }}
+          CEKI_LOCAL_API_TEST: ${{ steps.app_config.outputs.local_api_test }}
         run: npm run build:apk
 
       - name: Upload APK artifact

@@ -1,5 +1,9 @@
 # Keputusan
 
+## 2026-12-27 — API lokal untuk artifact uji M10
+
+- Build branch M10 memakai `http://localhost:8789` bila `EXPO_PUBLIC_CEKI_API_URL` belum diatur. Manifest mengizinkan cleartext hanya pada artifact uji loopback tersebut; perangkat Android mengakses server M9 sementara melalui USB port reverse dan direktori data sementara. Build bertag tetap mewajibkan URL HTTPS; deploy publik tetap di M12.
+
 ## 2026-12-27 — Lawan AI Easy tetap di M12
 
 - Atas arahan pemilik untuk memilih opsi paling sederhana tanpa menghilangkan Lawan AI Easy: jangan tampilkan item menu M10 yang hanya membuka pesan belum siap. Tambahkan kembali menu saat gameplay Easy benar-benar berfungsi di M12; scope Easy tetap ada di PRD/PROGRESS M12. Sampai itu terlaksana, checklist menu M10 yang menyebut Lawan AI dapat diakses adalah deviasi terbuka dan M10 tidak boleh ditandai selesai.

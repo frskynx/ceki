@@ -7,9 +7,16 @@ const googleAndroidClientId = process.env.EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID ?
 const googleRedirect = googleRedirectForClient(googleAndroidClientId);
 const appVersion = process.env.CEKI_ANDROID_VERSION_NAME ?? '0.1.0';
 const androidVersionCode = Number(process.env.CEKI_ANDROID_VERSION_CODE ?? '1');
+const apiUrl = process.env.EXPO_PUBLIC_CEKI_API_URL ?? '';
+const localApiTest = process.env.CEKI_LOCAL_API_TEST === 'true';
+const localApiTestUrl = 'http://localhost:8789';
 
 if (!Number.isSafeInteger(androidVersionCode) || androidVersionCode < 1) {
   throw new Error('CEKI_ANDROID_VERSION_CODE must be a positive integer.');
+}
+
+if (localApiTest && apiUrl !== localApiTestUrl) {
+  throw new Error(`CEKI_LOCAL_API_TEST requires EXPO_PUBLIC_CEKI_API_URL=${localApiTestUrl}.`);
 }
 
 const config: ExpoConfig = {
@@ -23,6 +30,7 @@ const config: ExpoConfig = {
     versionCode: androidVersionCode,
   },
   plugins: [
+    ...(localApiTest ? ['./plugins/with-local-api-cleartext'] : []),
     './plugins/with-android-release-signing',
     'expo-router',
     'expo-secure-store',
@@ -52,7 +60,7 @@ const config: ExpoConfig = {
     ],
   ],
   extra: {
-    apiUrl: process.env.EXPO_PUBLIC_CEKI_API_URL ?? '',
+    apiUrl,
     googleAndroidClientId,
     googleAndroidRedirectUri: googleRedirect?.uri ?? '',
   },

@@ -15,15 +15,22 @@ import { colors, fontFamily, textSize } from '../src/theme/tokens';
 
 WebBrowser.maybeCompleteAuthSession();
 
+class GoogleExchangeError extends Error {}
+
 async function exchangeGoogleIdToken(clientId: string, code: string, redirectUri: string, codeVerifier: string): Promise<string> {
-  const tokens = await exchangeCodeAsync({
-    clientId,
-    code,
-    redirectUri,
-    extraParams: { code_verifier: codeVerifier },
-  }, Google.discovery);
-  if (!tokens.idToken) throw new ApiError('google_auth_failed');
-  return tokens.idToken;
+  try {
+    const tokens = await exchangeCodeAsync({
+      clientId,
+      code,
+      redirectUri,
+      extraParams: { code_verifier: codeVerifier },
+    }, Google.discovery);
+    if (!tokens.idToken) throw new GoogleExchangeError();
+    return tokens.idToken;
+  } catch (error) {
+    if (error instanceof GoogleExchangeError) throw error;
+    throw new GoogleExchangeError();
+  }
 }
 
 export default function AuthRoute() {
@@ -83,7 +90,9 @@ function GoogleSignIn({ clientId }: { clientId: string }) {
     ).then(() => {
       router.replace('/menu');
     }).catch((error: unknown) => {
-      setErrorMessage(error instanceof ApiError ? messageForApiError(error.code) : id.errors.network);
+      if (error instanceof ApiError) setErrorMessage(messageForApiError(error.code));
+      else if (error instanceof GoogleExchangeError) setErrorMessage(id.auth.exchangeFailed);
+      else setErrorMessage(id.errors.network);
     }).finally(() => setBusy(false));
   }, [clientId, loginGoogle, request, response]);
 

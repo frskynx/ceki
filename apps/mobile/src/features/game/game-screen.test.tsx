@@ -203,7 +203,21 @@ describe('Meja v0.5', () => {
     expect(screen.getByLabelText(id.game.handCardA11y('2♠'))).toBeTruthy();
     expect(screen.getByLabelText(id.game.discardCardA11y('5♥'))).toBeTruthy();
     expect(screen.queryByText(id.game.markerJago)).toBeNull();
+    expect(screen.queryByText(id.game.markerTarget)).toBeNull();
+    expect(screen.queryByText(id.game.markerIkut)).toBeNull();
     expect(screen.queryByText(id.game.turunkan)).toBeNull();
+  });
+
+  it('draws from Deck on the own draw phase and clears the hand selection', async () => {
+    const context = createContext();
+    render(<GameScreen {...context.props} />);
+
+    fireEvent.press(screen.getByLabelText(id.game.handCardA11y('2♠')));
+    expect(screen.getByText(id.game.selectedCount(1))).toBeTruthy();
+    await press(screen.getByRole('button', { name: id.game.deckA11y(30) }));
+
+    expect(context.gameAction).toHaveBeenCalledWith('session-token', { type: 'draw_deck' });
+    expect(screen.queryByText(id.game.selectedCount(1))).toBeNull();
   });
 
   it('declares exactly two manual Jago cards with a discard target', async () => {
@@ -335,6 +349,26 @@ describe('Sheet Susun', () => {
     expect(await screen.findByText('Jago & target harus turun dulu')).toBeTruthy();
   });
 
+  it('keeps Selesai & buang disabled unless exactly one hand card is selected', () => {
+    const context = createContext();
+    const arrange = buildView({
+      turnPhase: 'arrange',
+      hand: ['2s', '3s', '4s', '7h', '8h'],
+    });
+    render(<GameScreen {...context.props} view={arrange.view} />);
+
+    const sheet = within(screen.getByTestId('sheet-susun'));
+    fireEvent.press(sheet.getByLabelText(id.game.handCardA11y('7♥')));
+    fireEvent.press(sheet.getByLabelText(id.game.handCardA11y('8♥')));
+    expect(sheet.getByText(id.game.selectedCount(2))).toBeTruthy();
+    expect(sheet.getByRole('button', { name: id.game.finishDisabled }).props.accessibilityState)
+      .toEqual({ disabled: true });
+
+    fireEvent.press(sheet.getByLabelText(id.game.handCardA11y('8♥')));
+    expect(sheet.getByRole('button', { name: id.game.finishAction('7♥') }).props.accessibilityState)
+      .toEqual({ disabled: false });
+  });
+
   it('marks the Jago/target lock done and supports accessible return-to-hand and move-to-combo actions', async () => {
     const context = createContext();
     const arrange = buildView({
@@ -407,6 +441,33 @@ describe('reconnect and settings', () => {
     render(<GameScreen {...context.props} view={arrange.view} streamConnected={false} />);
     expect(screen.getAllByText(id.game.reconnecting).length).toBeGreaterThanOrEqual(2);
     expect(within(screen.getByTestId('sheet-susun')).getByText(id.game.reconnecting)).toBeTruthy();
+  });
+
+  it('restores Sheet Susun, pending, and private markers from the reconnect snapshot mid-arrange', () => {
+    const context = createContext();
+    const beforeReconnect = buildView({
+      turnPhase: 'draw',
+      hand: ['5s', '7h', '8h', '9h'],
+      pending: [],
+    });
+    const rendered = render(<GameScreen {...context.props} view={beforeReconnect.view} streamConnected={false} />);
+    expect(screen.queryByTestId('sheet-susun')).toBeNull();
+    expect(screen.getByText(id.game.reconnecting)).toBeTruthy();
+
+    const restored = buildView({
+      turnPhase: 'arrange',
+      hand: ['5s', '7h', '8h', '9h'],
+      pending: [['2s', '3s', '4s']],
+      draw: { target: '4s', jago: ['2s', '3s'], above: ['5s'] },
+    });
+    rendered.rerender(<GameScreen {...context.props} view={restored.view} streamConnected />);
+
+    const sheet = within(screen.getByTestId('sheet-susun'));
+    expect(sheet.getByText(id.game.sheetTitle)).toBeTruthy();
+    expect(sheet.getByText('Seri +3')).toBeTruthy();
+    expect(sheet.getByText(id.game.lockDone)).toBeTruthy();
+    expect(sheet.getByLabelText(`${id.game.handCardA11y('5♠')}, ${id.game.markerIkutA11y}`)).toBeTruthy();
+    expect(screen.queryByText(id.game.reconnecting)).toBeNull();
   });
 
   it('has in-game settings with haptics, room, match, and exit confirmation without leaving the seat', async () => {

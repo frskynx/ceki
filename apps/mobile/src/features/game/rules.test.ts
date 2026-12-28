@@ -3,12 +3,15 @@ import { describe, expect, it } from '@jest/globals';
 import {
   canLayDownSelection,
   comboSummary,
+  dragSortTargetIndex,
   lockSatisfied,
   markerForCard,
   moveCardByOffset,
+  pointInRect,
   reconcileHandOrder,
   reorderCard,
   selectedInOrder,
+  sortIndexAtPoint,
   toggleSelection,
 } from './rules';
 
@@ -39,6 +42,26 @@ describe('game selection and lay_down rules', () => {
     expect(toggleSelection(['2s', '4s'], '2s')).toEqual(['4s']);
     expect(reorderCard(['2s', '3s', '4s'], '4s', 0)).toEqual(['4s', '2s', '3s']);
     expect(moveCardByOffset(['2s', '3s', '4s'], '2s', 1)).toEqual(['3s', '2s', '4s']);
+  });
+
+  it('resolves drag drop zones, grid sort slots, and tray sort offsets from absolute coordinates', () => {
+    const combo = { x: 16, y: 180, width: 330, height: 200 };
+    expect(pointInRect(combo, 100, 250)).toBe(true);
+    expect(pointInRect(combo, 15, 250)).toBe(false);
+    expect(pointInRect(null, 100, 250)).toBe(false);
+
+    const grid = { x: 29, y: 380, width: 332, height: 316 };
+    const geometry = { cols: 7, cardWidth: 44, cardHeight: 60, gap: 4 };
+    expect(sortIndexAtPoint(grid, 29 + 2 * 48 + 10, 380 + 1 * 64 + 10, geometry, 12)).toBe(9);
+    expect(sortIndexAtPoint(grid, 29 + 6 * 48, 380 + 4 * 64, geometry, 34)).toBe(34 - 1);
+    expect(sortIndexAtPoint(grid, 29 + 6 * 48, 380 + 4 * 64, geometry, 4)).toBe(3);
+    expect(sortIndexAtPoint(grid, 10, 10, geometry, 12)).toBeNull();
+
+    expect(dragSortTargetIndex(1, 0, 40, 5)).toBe(1);
+    expect(dragSortTargetIndex(1, 90, 40, 5)).toBe(3);
+    expect(dragSortTargetIndex(0, -100, 40, 5)).toBe(0);
+    expect(dragSortTargetIndex(4, 200, 40, 5)).toBe(4);
+    expect(dragSortTargetIndex(2, 80, 0, 5)).toBe(2);
   });
 
   it('labels pending combos and resolves private markers by card id', () => {

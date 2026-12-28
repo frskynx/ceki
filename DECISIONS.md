@@ -1,5 +1,12 @@
 # Keputusan
 
+## 2026-12-28 — Penyelesaian M11
+
+- Meja v0.5 diselesaikan di atas WIP M11: urutan tampilan Hand di Meja dapat diatur manual lewat hold-drag memakai helper murni `dragSortTargetIndex`; drag hanya mengubah tampilan lokal dan tidak mengirim event. Tidak ada auto-sort maupun hint combo/Jago.
+- `useServerViewStream` menjadwalkan reconnect saat event `close` selain `error`, sehingga penutupan SSE yang bersih dari server tidak meninggalkan layar Meja dalam status terputus permanen. Snapshot SSE tetap menjadi sumber pemulihan Sheet Susun, pending, dan metadata privat `turn.draw`.
+- Tes integrasi baru menjalankan match penuh dari server: 4 klien sampai Ceki win dan Explosion, 3 klien sampai Deck habis, serta reconnect SSE di tengah fase arrange yang memulihkan pending dan `turn.draw` hanya untuk pemilik. Tes Deck habis memakai fixture deterministik yang sama dengan engine dan menutup SSE sementara selama 25 giliran lalu menyambung ulang tiap sesi untuk membaca hasil akhir, agar durasi tetap di bawah batas timeout test tanpa mengubah perilaku produksi.
+- Logika gestur (zona drop, slot sort grid, offset sort tray) dipisahkan ke helper murni di `features/game/rules.ts` dan diuji; tidak ada perubahan skema SQLite, event log, kontrak API, aturan domain, atau dependency.
+
 ## 2026-12-28 — Verifikasi login Google dan pemetaan error exchange
 
 - Login Google nyata terverifikasi setelah masalah DNS pada perangkat uji diperbaiki: aplikasi rilis mengirim `POST /api/auth/google` dan server membalas 200, lalu profil Google tampil di menu. Tidak ada perubahan pada kontrak API, aturan domain, atau penambahan Client Secret; Android Client ID publik tetap `981937588885-fo6j3lv3dgmut2o5gtucsj9li941p6e1.apps.googleusercontent.com`.

@@ -9,6 +9,9 @@ import { DatabaseSync } from 'node:sqlite';
 import type { JsonWebKey } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
 import { afterEach, describe, it } from 'vitest';
+import explosionFixture from '../../../fixtures/matches/03-explosion.json' with { type: 'json' };
+import deckEmptyFixture from '../../../fixtures/matches/04-deck-empty.json' with { type: 'json' };
+import lockingFixture from '../../../fixtures/matches/05-locking.json' with { type: 'json' };
 import {
   applyGameEvent,
   buildDeck,
@@ -288,6 +291,20 @@ function orderedDeck(opening: readonly string[], top: readonly string[] = []): C
   if (used.size !== openingCards.length + topCards.length) throw new Error('Integration deck fixture contains duplicates.');
   const remainder = buildDeck().filter((candidate) => !used.has(candidate));
   return [...openingCards, ...remainder.slice(0, 27 - openingCards.length), ...topCards, ...remainder.slice(27 - openingCards.length)];
+}
+
+function prefixedDeck(prefix: readonly string[]): CardId[] {
+  const cards = prefix.map(card);
+  const used = new Set(cards);
+  if (used.size !== cards.length) throw new Error('Integration deck prefix contains duplicates.');
+  return [...cards, ...buildDeck().filter((candidate) => !used.has(candidate))];
+}
+
+async function sendAction(app: FastifyInstance, session: Session, payload: PlayerAction): Promise<void> {
+  const response = await app.inject({
+    method: 'POST', url: '/api/game/action', headers: authHeaders(session), payload,
+  });
+  assert.equal(response.statusCode, 200, response.body);
 }
 
 function historyDeck(): CardId[] {
@@ -602,6 +619,7 @@ describe('M9 server integration', () => {
     const afterBranchB = await nextState(clients[0]!, (view) => view.phase === 'playing' && view.game?.match?.turn.seat === 1);
     assert.equal(eventCount(dataDir, code), beforeTimeout + 1);
     assert.equal(afterBranchB.view.game?.match?.turn.phase, 'draw');
+    assert.equal(afterBranchB.view.seats[0]?.controller, 'human');
     assert.equal(Date.parse(afterBranchB.view.turnDeadlineAt ?? ''), clock.now() + 90_000);
 
     const beforeBranchA = eventCount(dataDir, code);
@@ -609,6 +627,7 @@ describe('M9 server integration', () => {
     const afterBranchA = await nextState(clients[0]!, (view) => view.phase === 'playing' && view.game?.match?.turn.seat === 2);
     assert.equal(eventCount(dataDir, code), beforeBranchA + 2);
     assert.equal(afterBranchA.view.game?.match?.turn.phase, 'draw');
+    assert.equal(afterBranchA.view.seats[1]?.controller, 'human');
   });
 
   it('resolves timeout branch c, refunds unrelated pending cards, exposes takeover only to its owner, and accepts the code once', async () => {
@@ -697,6 +716,185 @@ describe('M9 server integration', () => {
       method: 'POST', url: '/api/game/takeover', headers: authHeaders(sessions[0]!), payload: { code: 'A1B2' },
     });
     assert.equal(duplicateTakeover.statusCode, 409);
+  });
+
+  it('runs a full four-client match to a Ceki win over SSE', async () => {
+    const clock = new ManualClock();
+    const prefix = [
+      '2s', '3s', '4s', '5s', '6s', '7s', '8s',
+      '2d', '3d', '4d', '5d', '6d', '7d', '8d',
+      '2h', '3h', '4h', '5h', '6h', '7h', '8h',
+      '2c', '3c', '4c', '5c', '6c', '7c', '8c',
+    ];
+    const deck = prefixedDeck(prefix);
+    const drawn = deck[28]!;
+    const { app } = await openTempApp({
+      clock,
+      roomCodeFactory: () => 'C3W4',
+      deckFactory: () => [...deck],
+    });
+    const { sessions, clients } = await startRoom(app, clock, 4);
+
+    await sendAction(app, sessions[0]!, {
+      type: 'lay_down',
+      group: ['2s', '3s', '4s', '5s', '6s', '7s', '8s'].map(card),
+    });
+    await sendAction(app, sessions[0]!, { type: 'draw_deck' });
+    const arranged = await nextState(
+      clients[0]!,
+      (view) => view.phase === 'playing' && view.game?.match?.turn.phase === 'arrange',
+    );
+    assert.deepEqual(gameView(arranged.view).players[0]?.hand, [drawn]);
+    await sendAction(app, sessions[0]!, { type: 'discard', card: drawn });
+
+    for (const client of clients) {
+      const ended = await nextState(client, (view) => view.phase === 'results');
+      const match = gameView(ended.view).match;
+      assert.equal(match?.endReason, 'ceki');
+      assert.equal(match?.endSeat, 0);
+      assert.equal(match?.finisher, drawn);
+      const score = match?.scores?.find(({ seat }) => seat === 0);
+      assert.ok(score !== undefined && score.combo > 0 && score.finisher > 0);
+    }
+  });
+
+  it('runs a full four-client match to an Explosion over SSE', async () => {
+    const clock = new ManualClock();
+    const deck = prefixedDeck(explosionFixture.deckPrefix);
+    const { app } = await openTempApp({
+      clock,
+      roomCodeFactory: () => 'XPL4',
+      deckFactory: () => [...deck],
+    });
+    const { sessions, clients } = await startRoom(app, clock, 4);
+    const pickupTurn = explosionFixture.actions.pickupTargetOnTurn;
+    const tableSetTurn = explosionFixture.actions.tableSetOnTurn.turn;
+
+    for (let turn = 1; turn < pickupTurn; turn += 1) {
+      const seat = (turn - 1) % 4;
+      const drawn = deck[28 + turn - 1]!;
+      await sendAction(app, sessions[seat]!, { type: 'draw_deck' });
+      if (turn === tableSetTurn) {
+        await sendAction(app, sessions[seat]!, {
+          type: 'table_set',
+          groups: explosionFixture.actions.tableSetOnTurn.groups.map((group) => group.map(card)),
+        });
+      }
+      const discarded = turn === explosionFixture.actions.discardTargetOnTurn
+        ? card(explosionFixture.target)
+        : drawn;
+      await sendAction(app, sessions[seat]!, { type: 'discard', card: discarded });
+    }
+
+    await sendAction(app, sessions[0]!, {
+      type: 'draw_discard',
+      target: card(explosionFixture.target),
+      jago: [card('5s'), card('6s')],
+    });
+    await sendAction(app, sessions[0]!, {
+      type: 'table_set',
+      groups: explosionFixture.actions.afterPickup.tableSet.map((group) => group.map(card)),
+    });
+    await sendAction(app, sessions[0]!, {
+      type: 'discard',
+      card: card(explosionFixture.actions.afterPickup.discard),
+    });
+
+    for (const client of clients) {
+      const ended = await nextState(client, (view) => view.phase === 'results', 200);
+      const match = gameView(ended.view).match;
+      assert.equal(match?.endReason, 'explosion');
+      assert.equal(match?.endSeat, 0);
+      assert.equal(match?.finisher, null);
+      const scores = match?.scores ?? [];
+      assert.equal(scores.find(({ seat }) => seat === 0)?.total, explosionFixture.expected.explosionScore);
+      for (const score of scores.filter(({ seat }) => seat !== 0)) {
+        assert.equal(score.total, explosionFixture.expected.otherScores);
+      }
+    }
+  });
+
+  it('runs a full three-client match until the Deck is empty over SSE', async () => {
+    const clock = new ManualClock();
+    const deck = prefixedDeck(deckEmptyFixture.deckPrefix);
+    const { app } = await openTempApp({
+      clock,
+      roomCodeFactory: () => 'D3CK',
+      deckFactory: () => [...deck],
+    });
+    const { sessions, clients } = await startRoom(app, clock, 3);
+    for (const client of clients) client.abort.abort();
+    await flushEvents();
+
+    for (let turn = 1; turn <= deckEmptyFixture.drawCount; turn += 1) {
+      const seat = (turn - 1) % 3;
+      const drawn = deck[27 + turn - 1]!;
+      await sendAction(app, sessions[seat]!, { type: 'draw_deck' });
+      await sendAction(app, sessions[seat]!, { type: 'discard', card: drawn });
+    }
+
+    for (const session of sessions) {
+      const client = await connectSse(app, session);
+      const ended = await nextState(client, (view) => view.phase === 'results');
+      const match = gameView(ended.view).match;
+      assert.equal(match?.endReason, 'deck_empty');
+      assert.equal(match?.endSeat, 0);
+      assert.equal(match?.finisher, null);
+      assert.equal(match?.deckCount, 0);
+    }
+  });
+
+  it('restores pending combos and private draw metadata when reconnecting mid-arrange', async () => {
+    const clock = new ManualClock();
+    const deck = prefixedDeck(lockingFixture.deckPrefix);
+    const { app } = await openTempApp({
+      clock,
+      roomCodeFactory: () => 'R3CN',
+      deckFactory: () => [...deck],
+    });
+    const { sessions, clients } = await startRoom(app, clock, 3);
+
+    await sendAction(app, sessions[0]!, { type: 'draw_deck' });
+    await sendAction(app, sessions[0]!, { type: 'discard', card: card('4s') });
+    await sendAction(app, sessions[1]!, { type: 'draw_deck' });
+    await sendAction(app, sessions[1]!, { type: 'discard', card: card('Qc') });
+    await sendAction(app, sessions[2]!, { type: 'draw_deck' });
+    await sendAction(app, sessions[2]!, { type: 'discard', card: card('Kc') });
+    await sendAction(app, sessions[0]!, {
+      type: 'draw_discard',
+      target: card('4s'),
+      jago: [card('5s'), card('6s')],
+    });
+    await sendAction(app, sessions[0]!, {
+      type: 'table_set',
+      groups: [['4s', '5s', '6s'].map(card)],
+    });
+
+    clients[0]!.abort.abort();
+    await flushEvents();
+    const reconnected = await connectSse(app, sessions[0]!);
+    const restored = await nextState(
+      reconnected,
+      (view) => view.phase === 'playing' && view.game?.match?.turn.seat === 0 && view.game.match.turn.phase === 'arrange',
+    );
+    const restoredGame = gameView(restored.view);
+    assert.deepEqual(restoredGame.match?.turn.draw, {
+      kind: 'discard',
+      target: '4s',
+      jago: ['5s', '6s'],
+      above: ['Qc', 'Kc'],
+    });
+    assert.deepEqual(restoredGame.players[0]?.pending, [['4s', '5s', '6s'].map(card)]);
+
+    const observer = await connectSse(app, sessions[1]!);
+    const observerView = await nextState(
+      observer,
+      (view) => view.phase === 'playing' && view.game?.match?.turn.seat === 0 && view.game.match.turn.phase === 'arrange',
+    );
+    const observerGame = gameView(observerView.view);
+    assert.equal(Object.hasOwn(observerGame.match!.turn, 'draw'), false);
+    assert.equal(Object.hasOwn(observerGame.players[0]!, 'pending'), false);
+    assert.equal(Object.hasOwn(observerGame.players[0]!, 'hand'), false);
   });
 
   it('burns a room after every disconnected human seat is converted to a bot', async () => {

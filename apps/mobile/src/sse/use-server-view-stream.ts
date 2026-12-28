@@ -94,7 +94,9 @@ export function useServerViewStream(
         scheduleReconnect();
       });
       source.addEventListener('close', () => {
-        if (current === source) setStreamConnected(false);
+        if (current !== source) return;
+        setStreamConnected(false);
+        scheduleReconnect();
       });
     };
 

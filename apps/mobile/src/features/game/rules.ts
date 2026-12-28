@@ -16,6 +16,51 @@ export interface ComboSummary {
   label: string;
 }
 
+export interface Rect {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+export interface SortGridGeometry {
+  cols: number;
+  cardWidth: number;
+  cardHeight: number;
+  gap: number;
+}
+
+export function pointInRect(rect: Rect | null, x: number, y: number): boolean {
+  if (rect === null) return false;
+  return x >= rect.x && x <= rect.x + rect.width && y >= rect.y && y <= rect.y + rect.height;
+}
+
+export function sortIndexAtPoint(
+  gridRect: Rect | null,
+  x: number,
+  y: number,
+  geometry: SortGridGeometry,
+  itemCount: number,
+): number | null {
+  if (!pointInRect(gridRect, x, y) || gridRect === null || itemCount <= 0) return null;
+  const col = Math.floor((x - gridRect.x) / (geometry.cardWidth + geometry.gap));
+  const row = Math.floor((y - gridRect.y) / (geometry.cardHeight + geometry.gap));
+  const raw = row * geometry.cols + col;
+  if (raw < 0) return 0;
+  return Math.min(itemCount - 1, raw);
+}
+
+export function dragSortTargetIndex(
+  fromIndex: number,
+  translationX: number,
+  step: number,
+  itemCount: number,
+): number {
+  if (itemCount <= 1 || step <= 0 || fromIndex < 0 || fromIndex >= itemCount) return fromIndex;
+  const delta = Math.round(translationX / step);
+  return Math.max(0, Math.min(itemCount - 1, fromIndex + delta));
+}
+
 export function canLayDownSelection(selected: readonly CardId[], ownTable: readonly (readonly CardId[])[]): boolean {
   if (selected.length < 3 || new Set(selected).size !== selected.length) return false;
   const combo = classifyCombo(selected);

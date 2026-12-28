@@ -29,16 +29,12 @@ import { Toast, type ToastVariant } from './Toast';
 import {
   lockSatisfied,
   markerForCard,
+  pointInRect,
   selectedInOrder,
+  sortIndexAtPoint,
   toggleSelection,
+  type Rect,
 } from '../../features/game/rules';
-
-interface Rect {
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-}
 
 type ViewInstance = ComponentRef<typeof View>;
 
@@ -64,11 +60,6 @@ interface SheetSusunProps {
   onDiscard: (card: CardId) => Promise<boolean>;
   onReorderCard: (card: CardId, toIndex: number) => void;
   onInteraction: () => void;
-}
-
-function pointInRect(rect: Rect | null, x: number, y: number): boolean {
-  if (rect === null) return false;
-  return x >= rect.x && x <= rect.x + rect.width && y >= rect.y && y <= rect.y + rect.height;
 }
 
 export function SheetSusun({
@@ -189,14 +180,7 @@ export function SheetSusun({
   }, [finishTapSuppression, setDragOverBoth, setSortTargetBoth]);
 
   const sortIndexAt = useCallback((x: number, y: number): number | null => {
-    const rect = gridRectRef.current;
-    if (!pointInRect(rect, x, y) || rect === null) return null;
-    const geometry = geometryRef.current;
-    const col = Math.floor((x - rect.x) / (geometry.cardWidth + geometry.gap));
-    const row = Math.floor((y - rect.y) / (geometry.cardHeight + geometry.gap));
-    const raw = row * geometry.cols + col;
-    if (raw < 0) return 0;
-    return Math.min(handOrder.length - 1, raw);
+    return sortIndexAtPoint(gridRectRef.current, x, y, geometryRef.current, handOrder.length);
   }, [handOrder.length]);
 
   const handleToggleCard = useCallback((card: CardId) => {

@@ -1,9 +1,11 @@
 import { formatCard, type CardId } from '@ceki/engine';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 
 import { id } from '../../i18n/id';
-import { colors, elevation, fontFamily, radii, sizes, spacing, strokes, textSize, touch } from '../../theme/tokens';
+import { colors, elevation, fontFamily, motion, radii, sizes, spacing, strokes, textSize, touch } from '../../theme/tokens';
+import { dragSortTargetIndex } from '../../features/game/rules';
 import { GameIcon } from '../GameIcon';
 import { PlayingCard } from './PlayingCard';
 
@@ -37,6 +39,9 @@ export function HandTray({
   onLayDown,
 }: HandTrayProps) {
   const [areaWidth, setAreaWidth] = useState(DESIGN_WIDTH - spacing.xl);
+  const [dragTarget, setDragTarget] = useState<number | null>(null);
+  const suppressTapRef = useRef(false);
+  const tapTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const selectedSet = new Set(selectedIds);
   const cardWidth = sizes.card.hand.width;
   const cardHeight = sizes.card.hand.height;
@@ -46,6 +51,46 @@ export function HandTray({
   const step = cards.length <= 1 ? 0 : (totalWidth - cardWidth) / (cards.length - 1);
   const start = Math.max(0, (areaWidth - totalWidth) / 2);
   const selectedCount = selectedIds.length;
+
+  useEffect(() => () => {
+    if (tapTimerRef.current !== null) clearTimeout(tapTimerRef.current);
+  }, []);
+
+  const suppressTap = () => {
+    suppressTapRef.current = true;
+    if (tapTimerRef.current !== null) clearTimeout(tapTimerRef.current);
+    tapTimerRef.current = setTimeout(() => {
+      suppressTapRef.current = false;
+      tapTimerRef.current = null;
+    }, motion.press);
+  };
+
+  const handlePress = (card: CardId) => {
+    if (suppressTapRef.current) return;
+    onCardPress(card);
+  };
+
+  const cardGesture = (card: CardId, index: number) => Gesture.Pan()
+    .activateAfterLongPress(motion.holdDelay)
+    .minDistance(1)
+    .runOnJS(true)
+    .onStart(() => {
+      if (!enabled || cards.length <= 1) return;
+      suppressTapRef.current = true;
+      setDragTarget(index);
+    })
+    .onUpdate((event) => {
+      if (!enabled || cards.length <= 1) return;
+      setDragTarget(dragSortTargetIndex(index, event.translationX, step, cards.length));
+    })
+    .onEnd((event, success) => {
+      if (!enabled || cards.length <= 1) return;
+      const target = success ? dragSortTargetIndex(index, event.translationX, step, cards.length) : index;
+      if (target !== index) onMoveCard(card, target - index);
+      setDragTarget(null);
+      suppressTap();
+    })
+    .onFinalize(() => setDragTarget(null));
 
   return (
     <View testID="hand-tray" style={styles.tray}>
@@ -96,44 +141,63 @@ export function HandTray({
           }
           if (canLayDown && selected) actions.push({ name: 'layDown', label: id.game.turunkanA11y });
           return (
-            <Pressable
-              key={card}
-              accessibilityRole="button"
-              accessibilityLabel={id.game.handCardA11y(formatCard(card))}
-              accessibilityState={{ selected, disabled: !canSelect }}
-              accessibilityActions={actions}
-              onAccessibilityAction={(event) => {
-                const action = event.nativeEvent.actionName;
-                if (action === 'toggle') onCardPress(card);
-                else if (action === 'moveLeft') onMoveCard(card, -1);
-                else if (action === 'moveRight') onMoveCard(card, 1);
-                else if (action === 'layDown') onLayDown();
-              }}
-              disabled={!enabled || !canSelect}
-              onPress={() => onCardPress(card)}
-              style={[
-                styles.cardWrap,
-                {
-                  left,
-                  width: cardWidth,
-                  height: cardHeight,
-                  zIndex: selected ? cards.length + index : index,
-                  transform: [{ translateY: selected ? -sizes.hand.lift : 0 }],
-                },
-              ]}
-            >
-              <PlayingCard card={card} size="hand" />
-              {selected && (
-                <View style={styles.selectedRing} pointerEvents="none" />
-              )}
-              {selected && (
-                <View style={styles.checkBadge} pointerEvents="none">
-                  <GameIcon name="check" size={12} color={colors.ink} />
-                </View>
-              )}
-            </Pressable>
+            <GestureDetector key={card} gesture={cardGesture(card, index)}>
+              <View
+                collapsable={false}
+                style={[
+                  styles.cardWrap,
+                  {
+                    left,
+                    width: cardWidth,
+                    height: cardHeight,
+                    zIndex: selected ? cards.length + index : index,
+                    transform: [{ translateY: selected ? -sizes.hand.lift : 0 }],
+                  },
+                ]}
+              >
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={id.game.handCardA11y(formatCard(card))}
+                  accessibilityState={{ selected, disabled: !canSelect }}
+                  accessibilityActions={actions}
+                  onAccessibilityAction={(event) => {
+                    const action = event.nativeEvent.actionName;
+                    if (action === 'toggle') handlePress(card);
+                    else if (action === 'moveLeft') onMoveCard(card, -1);
+                    else if (action === 'moveRight') onMoveCard(card, 1);
+                    else if (action === 'layDown') onLayDown();
+                  }}
+                  disabled={!enabled || !canSelect}
+                  onPress={() => handlePress(card)}
+                  style={styles.cardPressable}
+                >
+                  <PlayingCard card={card} size="hand" />
+                  {selected && (
+                    <View style={styles.selectedRing} pointerEvents="none" />
+                  )}
+                  {selected && (
+                    <View style={styles.checkBadge} pointerEvents="none">
+                      <GameIcon name="check" size={12} color={colors.ink} />
+                    </View>
+                  )}
+                </Pressable>
+              </View>
+            </GestureDetector>
           );
         })}
+        {dragTarget !== null && cards.length > 1 && (
+          <View
+            pointerEvents="none"
+            style={[
+              styles.dropIndicator,
+              {
+                left: dragTarget === cards.length - 1
+                  ? start + dragTarget * step + cardWidth + spacing.xxs
+                  : start + dragTarget * step - spacing.xxs,
+              },
+            ]}
+          />
+        )}
       </View>
     </View>
   );
@@ -233,6 +297,21 @@ const styles = StyleSheet.create({
     bottom: spacing.xs,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  cardPressable: {
+    width: '100%',
+    height: '100%',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  dropIndicator: {
+    position: 'absolute',
+    top: 0,
+    bottom: 0,
+    width: strokes.panel,
+    borderRadius: radii.pill,
+    backgroundColor: colors.yellow,
+    zIndex: 100,
   },
   selectedRing: {
     position: 'absolute',

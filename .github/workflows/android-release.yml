@@ -12,7 +12,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   android:
@@ -146,6 +146,23 @@ jobs:
           path: apps/mobile/android/app/build/outputs/apk/release/*.apk
           if-no-files-found: error
           retention-days: 14
+
+      - name: Publish APK to GitHub Release
+        if: ${{ github.event_name != 'pull_request' && github.ref_type == 'tag' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          tag="${GITHUB_REF_NAME}"
+          version="${tag#v}"
+          apk=$(find apps/mobile/android/app/build/outputs/apk/release -maxdepth 1 -name '*.apk' -print -quit)
+          if [[ -z "$apk" ]]; then
+            printf '%s\n' 'Release APK was not found.' >&2
+            exit 1
+          fi
+          asset="$RUNNER_TEMP/ceki-${version}.apk"
+          cp "$apk" "$asset"
+          gh release create "$tag" "$asset" --verify-tag --title "Ceki ${version}" --notes "APK release Ceki ${version}."
 
       - name: Remove temporary signing keystore
         if: ${{ always() && github.event_name != 'pull_request' }}

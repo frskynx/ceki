@@ -14,6 +14,8 @@ Status: M11 selesai; revisi pemilik 2026-12-29 menambahkan gestur pilih/auto-sor
 
 Verifikasi revisi 2026-12-29: `npm run typecheck` (15 dtk), `lint` (5 dtk), `test` (78 dtk) lulus lewat `scripts/milestone-checks.sh`: 183 test engine/server dan 74 test mobile (21 suite), termasuk auto-sort/pilih Hand dan Lawan AI lokal 3 pemain dengan bot yang hanya ambil Deck lalu buang kartu acak. Fallback API lokal build branch diubah ke `http://localhost:8787`; perangkat Android tidak dijalankan otomatis sesuai permintaan pemilik dan akan dicek manual.
 
+Persiapan prasyarat M12 (2026-12-29): `npm run dev:server` kini memakai data dir lokal `.tmp/dev-data`, `.tmp/` di-ignore, dan workflow Android menyiapkan publikasi APK ke GitHub Release saat tag `v*`; build server produksi lulus. Yang masih menunggu pemilik: VM Oracle/GCP + HTTPS, variable `EXPO_PUBLIC_CEKI_API_URL`, push/tag rilis, dan verifikasi manual. Fitur M12 (Hasil, Riwayat detail + AI lokal, polish) belum dimulai.
+
 | Milestone | Status | Catatan |
 |---|---|---|
 | M8 — Monorepo + engine v2 murni | Selesai | Workspace `apps/server`/`packages/engine`; Jago manual, pending privat, `lay_down`, deck-end, kebijakan bot; typecheck/lint/build lulus, 153 test lulus termasuk simulasi 200 game 3/4 pemain. |

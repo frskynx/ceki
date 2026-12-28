@@ -14,7 +14,7 @@
   "scripts": {
     "build": "npm run build:server",
     "build:server": "npm run build --workspace @ceki/engine && npm run build --workspace @ceki/shared && npm run build --workspace @ceki/server",
-    "dev:server": "npm run dev --workspace @ceki/server",
+    "dev:server": "DATA_DIR=${DATA_DIR:-$PWD/.tmp/dev-data} npm run dev --workspace @ceki/server",
     "dev:mobile": "npm run build --workspace @ceki/engine && npm run build --workspace @ceki/shared && npm run start --workspace @ceki/mobile",
     "build:apk": "npm run build --workspace @ceki/engine && npm run build --workspace @ceki/shared && npm run build:apk --workspace @ceki/mobile",
     "test": "npm run build --workspace @ceki/engine && npm run build --workspace @ceki/shared && vitest run && npm run test --workspace @ceki/mobile",

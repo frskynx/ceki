@@ -1,5 +1,11 @@
 # Keputusan
 
+## 2026-12-29 — Persiapan prasyarat M12
+
+- `npm run dev:server` kini default ke `DATA_DIR=$PWD/.tmp/dev-data` bila `DATA_DIR` tidak diisi, sehingga server lokal bisa dijalankan dari root tanpa error `/var/lib/ceki`; `.tmp/` ditambahkan ke `.gitignore`. Server produksi/systemd tetap memakai `DATA_DIR=/var/lib/ceki` dari `/etc/ceki/ceki.env`.
+- Workflow Android mendapat langkah `Publish APK to GitHub Release` khusus push tag `v*` (aset `ceki-<versi>.apk`) dengan `contents: write`; branch push tetap hanya artifact dan tidak membuat Release. Release tag tetap menuntut `EXPO_PUBLIC_CEKI_API_URL` HTTPS.
+- Prasyarat yang hanya bisa dilakukan pemilik dicatat di laporan sesi: akun/VM Oracle Cloud atau GCP, domain + HTTPS tunnel/Caddy, variable GitHub `EXPO_PUBLIC_CEKI_API_URL`, push/tag rilis, dan verifikasi manual 3–4 pemain. Implementasi layar Hasil, Riwayat detail + riwayat AI lokal, dan polish M12 belum dimulai.
+
 ## 2026-12-29 — Revisi gestur Hand dan auto-sort
 
 - Mengikuti arahan pemilik (chat di atas dokumen): di Meja, drag langsung tanpa hold mengubah urutan tampilan Hand secara manual; hold kartu masuk ke mode pilih (`selectedIds.length > 0`), tap kartu men-toggle pilihan, dan memilih-uncheck kartu terakhir keluar dari mode pilih. Selama mode pilih, sort manual maupun auto-sort dinonaktifkan. Posisi `zIndex` kartu tidak berubah saat terselect (Meja dan Sheet Susun).

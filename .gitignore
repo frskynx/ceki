@@ -3,6 +3,7 @@ data/
 dist/
 node_modules/
 coverage/
+.tmp/
 apps/mobile/android/
 apps/mobile/ios/
 apps/mobile/.expo/

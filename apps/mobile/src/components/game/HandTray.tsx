@@ -16,14 +16,26 @@ interface HandTrayProps {
   score: number;
   enabled: boolean;
   canSelect: boolean;
+  selectMode: boolean;
   jagoMode: boolean;
   canLayDown: boolean;
-  onCardPress: (card: CardId) => void;
+  sortLabel: string;
+  sortDisabled: boolean;
+  onCardTap: (card: CardId) => void;
+  onCardHold: (card: CardId) => void;
   onMoveCard: (card: CardId, offset: number) => void;
   onLayDown: () => void;
+  onSort: () => void;
 }
 
 const DESIGN_WIDTH = 370;
+
+interface HandDrag {
+  card: CardId;
+  index: number;
+  target: number;
+  translationX: number;
+}
 
 export function HandTray({
   name,
@@ -32,16 +44,22 @@ export function HandTray({
   score,
   enabled,
   canSelect,
+  selectMode,
   jagoMode,
   canLayDown,
-  onCardPress,
+  sortLabel,
+  sortDisabled,
+  onCardTap,
+  onCardHold,
   onMoveCard,
   onLayDown,
+  onSort,
 }: HandTrayProps) {
   const [areaWidth, setAreaWidth] = useState(DESIGN_WIDTH - spacing.xl);
-  const [dragTarget, setDragTarget] = useState<number | null>(null);
-  const suppressTapRef = useRef(false);
-  const tapTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [drag, setDrag] = useState<HandDrag | null>(null);
+  const dragActiveRef = useRef(false);
+  const longPressRef = useRef(false);
+  const suppressPressRef = useRef(false);
   const selectedSet = new Set(selectedIds);
   const cardWidth = sizes.card.hand.width;
   const cardHeight = sizes.card.hand.height;
@@ -51,46 +69,66 @@ export function HandTray({
   const step = cards.length <= 1 ? 0 : (totalWidth - cardWidth) / (cards.length - 1);
   const start = Math.max(0, (areaWidth - totalWidth) / 2);
   const selectedCount = selectedIds.length;
+  const selectModeRef = useRef(selectMode);
+  selectModeRef.current = selectMode;
+  const sortDisabledRef = useRef(sortDisabled);
+  sortDisabledRef.current = sortDisabled;
 
   useEffect(() => () => {
-    if (tapTimerRef.current !== null) clearTimeout(tapTimerRef.current);
+    dragActiveRef.current = false;
   }, []);
 
-  const suppressTap = () => {
-    suppressTapRef.current = true;
-    if (tapTimerRef.current !== null) clearTimeout(tapTimerRef.current);
-    tapTimerRef.current = setTimeout(() => {
-      suppressTapRef.current = false;
-      tapTimerRef.current = null;
-    }, motion.press);
+  const handleCardPress = (card: CardId) => {
+    if (suppressPressRef.current) {
+      suppressPressRef.current = false;
+      return;
+    }
+    if (!selectModeRef.current) return;
+    onCardTap(card);
   };
 
-  const handlePress = (card: CardId) => {
-    if (suppressTapRef.current) return;
-    onCardPress(card);
+  const handleCardHold = (card: CardId) => {
+    if (!enabled || !canSelect) return;
+    suppressPressRef.current = true;
+    longPressRef.current = true;
+    onCardHold(card);
+  };
+
+  const handleAccessibilityToggle = (card: CardId) => {
+    if (!enabled || !canSelect) return;
+    onCardHold(card);
   };
 
   const cardGesture = (card: CardId, index: number) => Gesture.Pan()
-    .activateAfterLongPress(motion.holdDelay)
-    .minDistance(1)
+    .minDistance(4)
     .runOnJS(true)
     .onStart(() => {
-      if (!enabled || cards.length <= 1) return;
-      suppressTapRef.current = true;
-      setDragTarget(index);
+      if (!enabled || longPressRef.current || selectModeRef.current || sortDisabledRef.current || cards.length <= 1) return;
+      dragActiveRef.current = true;
+      setDrag({ card, index, target: index, translationX: 0 });
     })
     .onUpdate((event) => {
-      if (!enabled || cards.length <= 1) return;
-      setDragTarget(dragSortTargetIndex(index, event.translationX, step, cards.length));
+      if (!dragActiveRef.current) return;
+      setDrag((previous) => {
+        if (previous === null || previous.card !== card) return previous;
+        return {
+          ...previous,
+          translationX: event.translationX,
+          target: dragSortTargetIndex(index, event.translationX, step, cards.length),
+        };
+      });
     })
     .onEnd((event, success) => {
-      if (!enabled || cards.length <= 1) return;
+      if (!dragActiveRef.current) return;
+      dragActiveRef.current = false;
       const target = success ? dragSortTargetIndex(index, event.translationX, step, cards.length) : index;
       if (target !== index) onMoveCard(card, target - index);
-      setDragTarget(null);
-      suppressTap();
+      setDrag(null);
     })
-    .onFinalize(() => setDragTarget(null));
+    .onFinalize(() => {
+      dragActiveRef.current = false;
+      setDrag(null);
+    });
 
   return (
     <View testID="hand-tray" style={styles.tray}>
@@ -111,6 +149,23 @@ export function HandTray({
           <Text style={styles.statLabel}>{id.game.scoreLabel}</Text>
           <Text style={styles.statValue}>{score}</Text>
         </View>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={sortLabel}
+          accessibilityState={{ disabled: sortDisabled }}
+          disabled={sortDisabled}
+          onPress={onSort}
+          style={({ pressed }) => [
+            styles.sortButton,
+            sortDisabled && styles.sortDisabled,
+            pressed && !sortDisabled && styles.pressed,
+          ]}
+        >
+          <GameIcon name="sort" size={12} color={sortDisabled ? colors.mutedDisabled : colors.ink} />
+          <Text numberOfLines={1} style={[styles.sortText, sortDisabled && styles.sortTextDisabled]}>
+            {sortLabel}
+          </Text>
+        </Pressable>
         {selectedCount > 0 && (
           <View style={styles.selectionPill}>
             <GameIcon name="check" size={11} color={colors.ink} />
@@ -134,8 +189,11 @@ export function HandTray({
         ) : cards.map((card, index) => {
           const selected = selectedSet.has(card);
           const left = start + index * step;
-          const actions: { name: string; label: string }[] = [{ name: 'toggle', label: selected ? id.game.unselectCard : id.game.selectCard }];
-          if (cards.length > 1) {
+          const dragging = drag?.card === card;
+          const actions: { name: string; label: string }[] = [
+            { name: 'toggle', label: selected ? id.game.unselectCard : id.game.selectCard },
+          ];
+          if (cards.length > 1 && !selectMode) {
             if (index > 0) actions.push({ name: 'moveLeft', label: id.game.moveLeft });
             if (index < cards.length - 1) actions.push({ name: 'moveRight', label: id.game.moveRight });
           }
@@ -150,25 +208,35 @@ export function HandTray({
                     left,
                     width: cardWidth,
                     height: cardHeight,
-                    zIndex: selected ? cards.length + index : index,
-                    transform: [{ translateY: selected ? -sizes.hand.lift : 0 }],
+                    zIndex: dragging ? cards.length + index : index,
+                    transform: [
+                      { translateY: selected ? -sizes.hand.lift : 0 },
+                      { translateX: dragging ? drag.translationX : 0 },
+                    ],
                   },
                 ]}
               >
                 <Pressable
                   accessibilityRole="button"
                   accessibilityLabel={id.game.handCardA11y(formatCard(card))}
+                  accessibilityHint={selectMode ? undefined : id.game.selectModeHint}
                   accessibilityState={{ selected, disabled: !canSelect }}
                   accessibilityActions={actions}
+                  delayLongPress={motion.holdDelay}
                   onAccessibilityAction={(event) => {
                     const action = event.nativeEvent.actionName;
-                    if (action === 'toggle') handlePress(card);
+                    if (action === 'toggle') handleAccessibilityToggle(card);
                     else if (action === 'moveLeft') onMoveCard(card, -1);
                     else if (action === 'moveRight') onMoveCard(card, 1);
                     else if (action === 'layDown') onLayDown();
                   }}
                   disabled={!enabled || !canSelect}
-                  onPress={() => handlePress(card)}
+                  onLongPress={() => handleCardHold(card)}
+                  onPress={() => handleCardPress(card)}
+                  onPressIn={() => {
+                    longPressRef.current = false;
+                    suppressPressRef.current = false;
+                  }}
                   style={styles.cardPressable}
                 >
                   <PlayingCard card={card} size="hand" />
@@ -185,15 +253,15 @@ export function HandTray({
             </GestureDetector>
           );
         })}
-        {dragTarget !== null && cards.length > 1 && (
+        {drag !== null && cards.length > 1 && (
           <View
             pointerEvents="none"
             style={[
               styles.dropIndicator,
               {
-                left: dragTarget === cards.length - 1
-                  ? start + dragTarget * step + cardWidth + spacing.xxs
-                  : start + dragTarget * step - spacing.xxs,
+                left: drag.target === cards.length - 1
+                  ? start + drag.target * step + cardWidth + spacing.xxs
+                  : start + drag.target * step - spacing.xxs,
               },
             ]}
           />
@@ -269,6 +337,33 @@ const styles = StyleSheet.create({
     fontFamily: fontFamily.display,
     fontSize: textSize.caption,
     marginTop: -spacing.xxs,
+  },
+  sortButton: {
+    minWidth: touch.minimum,
+    height: touch.minimum,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.xxs,
+    paddingHorizontal: spacing.xs,
+    borderWidth: strokes.control,
+    borderColor: colors.ink,
+    borderRadius: radii.control,
+    backgroundColor: colors.creamDeep,
+  },
+  sortDisabled: {
+    borderStyle: 'dashed',
+    borderColor: colors.mutedDisabled,
+    backgroundColor: colors.disabledBg,
+  },
+  sortText: {
+    color: colors.ink,
+    fontFamily: fontFamily.body,
+    fontSize: textSize.micro - 1,
+    fontWeight: '900',
+  },
+  sortTextDisabled: {
+    color: colors.mutedDisabled,
   },
   selectionPill: {
     flexDirection: 'row',
@@ -353,5 +448,9 @@ const styles = StyleSheet.create({
     fontFamily: fontFamily.body,
     fontSize: textSize.caption,
     fontWeight: '800',
+  },
+  pressed: {
+    elevation: 0,
+    transform: [{ translateY: spacing.xxs }],
   },
 });

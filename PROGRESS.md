@@ -10,7 +10,9 @@ M0–M7 selesai dan dibekukan di branch `web-v1` (tag `v1.0-web`). Tidak dikerja
 
 ## Mobile v2 (branch `mobile`)
 
-Status: M11 selesai. Monorepo aktif memakai `apps/server`, `packages/shared`, `packages/engine`, dan `apps/mobile`; server Fastify 5 dengan SQLite WAL, Google/tamu, room hostless, timer/bot/takeover, SSE, riwayat, pemulihan restart, dan panduan deploy telah diverifikasi. Aplikasi mobile Expo Router (CNG tanpa `android/`/`ios/` ter-commit) mencakup startup, tamu persisten, Google OAuth, menu, pengaturan, Custom Room, Ruang Tunggu, dan Meja v0.5 (termasuk Sheet Susun, Turunkan langsung, timer, overlay ambil alih, dan reconnect); M12 belum dimulai. Pemecahan dokumen desain ke `docs/mobile/*` dan `PRD.md` v2 tetap menjadi acuan.
+Status: M11 selesai; revisi pemilik 2026-12-29 menambahkan gestur pilih/auto-sort Hand baru dan Lawan AI Easy eksperimental lokal (3–4 pemain, bot hanya ambil Deck + buang acak) di luar urutan M12. Monorepo aktif memakai `apps/server`, `packages/shared`, `packages/engine`, dan `apps/mobile`; server Fastify 5 dengan SQLite WAL, Google/tamu, room hostless, timer/bot/takeover, SSE, riwayat, pemulihan restart, dan panduan deploy telah diverifikasi. Aplikasi mobile Expo Router (CNG tanpa `android/`/`ios/` ter-commit) mencakup startup, tamu persisten, Google OAuth, menu, pengaturan, Custom Room, Ruang Tunggu, Meja v0.5 (termasuk Sheet Susun, Turunkan langsung, timer, overlay ambil alih, reconnect, auto-sort, dan mode pilih), serta Latihan AI lokal eksperimental. M12 belum dimulai. Pemecahan dokumen desain ke `docs/mobile/*` dan `PRD.md` v2 tetap menjadi acuan.
+
+Verifikasi revisi 2026-12-29: `npm run typecheck` (15 dtk), `lint` (5 dtk), `test` (78 dtk) lulus lewat `scripts/milestone-checks.sh`: 183 test engine/server dan 74 test mobile (21 suite), termasuk auto-sort/pilih Hand dan Lawan AI lokal 3 pemain dengan bot yang hanya ambil Deck lalu buang kartu acak. Fallback API lokal build branch diubah ke `http://localhost:8787`; perangkat Android tidak dijalankan otomatis sesuai permintaan pemilik dan akan dicek manual.
 
 | Milestone | Status | Catatan |
 |---|---|---|

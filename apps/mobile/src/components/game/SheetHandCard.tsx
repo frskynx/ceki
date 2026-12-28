@@ -15,6 +15,7 @@ interface SheetHandCardProps {
   marker: CardMarker | null;
   index: number;
   total: number;
+  allowSort: boolean;
   onPress: (card: CardId) => void;
   onAction: (card: CardId, actionName: string) => void;
 }
@@ -26,14 +27,15 @@ export function SheetHandCard({
   marker,
   index,
   total,
+  allowSort,
   onPress,
   onAction,
 }: SheetHandCardProps) {
   const formatted = formatCard(card);
   const actions: { name: string; label: string }[] = [{ name: 'toggle', label: selected ? id.game.unselectCard : id.game.selectCard }];
   if (selected) actions.push({ name: 'moveToCombo', label: id.game.comboMoveA11y });
-  if (index > 0) actions.push({ name: 'moveLeft', label: id.game.moveLeft });
-  if (index < total - 1) actions.push({ name: 'moveRight', label: id.game.moveRight });
+  if (allowSort && index > 0) actions.push({ name: 'moveLeft', label: id.game.moveLeft });
+  if (allowSort && index < total - 1) actions.push({ name: 'moveRight', label: id.game.moveRight });
   const markerText = marker === null ? '' : `, ${markerAccessibilityLabel(marker)}`;
   const dimensions = dense ? sizes.card.sheetDense : sizes.card.sheet;
 

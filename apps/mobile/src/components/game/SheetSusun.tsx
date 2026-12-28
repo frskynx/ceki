@@ -55,6 +55,8 @@ interface SheetSusunProps {
   hapticsEnabled: boolean;
   toastMessage: string;
   toastVariant: ToastVariant;
+  sortLabel: string;
+  onSort: () => void;
   onMoveSelectedToCombo: (cards: CardId[]) => Promise<boolean>;
   onReturnGroup: (index: number) => Promise<boolean>;
   onDiscard: (card: CardId) => Promise<boolean>;
@@ -74,6 +76,8 @@ export function SheetSusun({
   hapticsEnabled,
   toastMessage,
   toastVariant,
+  sortLabel,
+  onSort,
   onMoveSelectedToCombo,
   onReturnGroup,
   onDiscard,
@@ -113,6 +117,7 @@ export function SheetSusun({
   const selectedCards = selectedInOrder(handOrder, selectedIds);
   const selectedCard = selectedCards.length === 1 ? selectedCards[0] ?? null : null;
   const lockOk = lockSatisfied(pendingGroups, draw);
+  const sortDisabled = selectedIds.length > 0 || busy;
   const geometryRef = useRef({ cols, cardWidth, cardHeight, gap });
   geometryRef.current = { cols, cardWidth, cardHeight, gap };
 
@@ -209,6 +214,7 @@ export function SheetSusun({
       return;
     }
     if (actionName === 'moveLeft' || actionName === 'moveRight') {
+      if (selectedIds.length > 0) return;
       const fromIndex = handOrder.indexOf(card);
       if (fromIndex === -1) return;
       const nextIndex = fromIndex + (actionName === 'moveLeft' ? -1 : 1);
@@ -229,7 +235,7 @@ export function SheetSusun({
         const cards = selected ? selectedInOrder(handOrder, selectedIds) : [];
         const next: DragState | null = selected && cards.length > 0
           ? { kind: 'cards', cards }
-          : handOrder.length > 1 ? { kind: 'sort', card } : null;
+          : selectedIds.length === 0 && handOrder.length > 1 ? { kind: 'sort', card } : null;
         if (next === null) return;
         dragRef.current = next;
         setDrag(next);
@@ -449,6 +455,28 @@ export function SheetSusun({
                   <Text style={styles.selectionText}>{id.game.selectedCount(selectedIds.length)}</Text>
                 </View>
               )}
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={sortLabel}
+                accessibilityState={{ disabled: sortDisabled }}
+                disabled={sortDisabled}
+                onPress={() => {
+                  if (sortDisabled) return;
+                  haptic();
+                  onInteraction();
+                  onSort();
+                }}
+                style={({ pressed }) => [
+                  styles.sortButton,
+                  sortDisabled && styles.sortDisabled,
+                  pressed && !sortDisabled && styles.pressed,
+                ]}
+              >
+                <GameIcon name="sort" size={12} color={sortDisabled ? colors.mutedDisabled : colors.ink} />
+                <Text numberOfLines={1} style={[styles.sortText, sortDisabled && styles.sortTextDisabled]}>
+                  {sortLabel}
+                </Text>
+              </Pressable>
             </View>
             {dragOver === 'hand' && (
               <Text pointerEvents="none" style={styles.handDropLabel}>{id.game.dropToHand}</Text>
@@ -499,7 +527,7 @@ export function SheetSusun({
                           top: row * (cardHeight + gap),
                           width: cardWidth,
                           height: cardHeight,
-                          zIndex: selected ? 20 : 10,
+                          zIndex: 10,
                         },
                       ]}
                     >
@@ -512,6 +540,7 @@ export function SheetSusun({
                             marker={markerForCard(draw, card)}
                             index={index}
                             total={handOrder.length}
+                            allowSort={selectedIds.length === 0}
                             onPress={handleToggleCard}
                             onAction={handleCardAction}
                           />
@@ -803,6 +832,33 @@ const styles = StyleSheet.create({
     fontFamily: fontFamily.body,
     fontSize: textSize.micro - 1,
     fontWeight: '900',
+  },
+  sortButton: {
+    minWidth: touch.minimum,
+    height: touch.minimum,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.xxs,
+    paddingHorizontal: spacing.xs,
+    borderWidth: strokes.control,
+    borderColor: colors.ink,
+    borderRadius: radii.control,
+    backgroundColor: colors.creamDeep,
+  },
+  sortDisabled: {
+    borderStyle: 'dashed',
+    borderColor: colors.mutedDisabled,
+    backgroundColor: colors.disabledBg,
+  },
+  sortText: {
+    color: colors.ink,
+    fontFamily: fontFamily.body,
+    fontSize: textSize.micro - 1,
+    fontWeight: '900',
+  },
+  sortTextDisabled: {
+    color: colors.mutedDisabled,
   },
   handScroll: {
     flexGrow: 0,

@@ -11,6 +11,8 @@ import {
   reconcileHandOrder,
   reorderCard,
   selectedInOrder,
+  sortCardsBySuit,
+  sortCardsByValue,
   sortIndexAtPoint,
   toggleSelection,
 } from './rules';
@@ -33,6 +35,13 @@ describe('game selection and lay_down rules', () => {
     expect(lockSatisfied([['2s', '3s']], draw)).toBe(false);
     expect(lockSatisfied([['3s', '4s']], draw)).toBe(false);
     expect(lockSatisfied([['2s', '3s', '4s']], undefined)).toBe(false);
+  });
+
+  it('sorts cards by suit or value using the design order', () => {
+    const hand = ['As', '10h', '3s', '2d', 'Kc', '2s'] as const;
+    expect(sortCardsBySuit(hand)).toEqual(['2s', '3s', 'As', '2d', 'Kc', '10h']);
+    expect(sortCardsByValue(hand)).toEqual(['2s', '2d', '3s', '10h', 'Kc', 'As']);
+    expect(sortCardsBySuit([])).toEqual([]);
   });
 
   it('keeps manual hand order, appends new cards, and removes cards that left the hand', () => {

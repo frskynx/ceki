@@ -61,6 +61,29 @@ export function dragSortTargetIndex(
   return Math.max(0, Math.min(itemCount - 1, fromIndex + delta));
 }
 
+const VALUE_ORDER: Readonly<Record<string, number>> = {
+  '2': 0, '3': 1, '4': 2, '5': 3, '6': 4, '7': 5, '8': 6, '9': 7, '10': 8, J: 9, Q: 10, K: 11, A: 12,
+};
+const SUIT_ORDER: Readonly<Record<string, number>> = { s: 0, d: 1, c: 2, h: 3 };
+
+function sortRank(card: CardId): number {
+  const rank = getCardDetails(card)?.rank;
+  return rank === undefined ? 0 : VALUE_ORDER[rank] ?? 0;
+}
+
+function sortSuit(card: CardId): number {
+  const suit = getCardDetails(card)?.suit;
+  return suit === undefined ? 0 : SUIT_ORDER[suit] ?? 0;
+}
+
+export function sortCardsBySuit(cards: readonly CardId[]): CardId[] {
+  return [...cards].sort((left, right) => sortSuit(left) - sortSuit(right) || sortRank(left) - sortRank(right));
+}
+
+export function sortCardsByValue(cards: readonly CardId[]): CardId[] {
+  return [...cards].sort((left, right) => sortRank(left) - sortRank(right) || sortSuit(left) - sortSuit(right));
+}
+
 export function canLayDownSelection(selected: readonly CardId[], ownTable: readonly (readonly CardId[])[]): boolean {
   if (selected.length < 3 || new Set(selected).size !== selected.length) return false;
   const combo = classifyCombo(selected);

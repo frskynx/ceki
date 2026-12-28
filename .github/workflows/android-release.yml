@@ -114,12 +114,12 @@ jobs:
               exit 1
             fi
           elif [[ -z "$api_url" ]]; then
-            api_url='http://localhost:8789'
+            api_url='http://localhost:8787'
             local_api_test=true
-          elif [[ "$api_url" == 'http://localhost:8789' ]]; then
+          elif [[ "$api_url" == 'http://localhost:8787' ]]; then
             local_api_test=true
           elif [[ "$api_url" != https://* ]]; then
-            printf '%s\n' 'Branch builds accept HTTPS API URLs or the local M9 test endpoint http://localhost:8789.' >&2
+            printf '%s\n' 'Branch builds accept HTTPS API URLs or the local dev endpoint http://localhost:8787.' >&2
             exit 1
           fi
 

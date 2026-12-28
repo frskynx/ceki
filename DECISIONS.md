@@ -1,5 +1,20 @@
 # Keputusan
 
+## 2026-12-29 — Revisi gestur Hand dan auto-sort
+
+- Mengikuti arahan pemilik (chat di atas dokumen): di Meja, drag langsung tanpa hold mengubah urutan tampilan Hand secara manual; hold kartu masuk ke mode pilih (`selectedIds.length > 0`), tap kartu men-toggle pilihan, dan memilih-uncheck kartu terakhir keluar dari mode pilih. Selama mode pilih, sort manual maupun auto-sort dinonaktifkan. Posisi `zIndex` kartu tidak berubah saat terselect (Meja dan Sheet Susun).
+- Auto-sort ditambahkan di Hand Meja dan Sheet Susun walaupun semula ditunda di `EXPERIMENTS.md`: tap pertama urut simbol ♠♦♣♥, tap kedua urut nilai 2..A, tap ketiga kembali ke susunan awal; siklus satu langkah per tap (bukan switch on/off). Susunan awal lokal disimpan dan diperbarui saat drag manual; kartu baru dari Deck atau yang kembali dari Combo Sementara selalu masuk paling kanan. Sort tidak mengirim event server.
+- Urutan awal Hand tetap dari server; sort hanya mengubah tampilan lokal.
+
+## 2026-12-29 — Lawan AI Easy eksperimental lokal
+
+- Mengikuti permintaan pemilik untuk bisa bermain 3–4 pemain di satu HP tanpa menunggu M12, layar Lawan AI kini menjalankan latihan lokal 3/4 pemain dengan engine bersama, tanpa room, server, atau timer 90 detik. Bot Easy hanya `draw_deck` lalu membuang kartu Hand acak (tidak mengambil Discard, tidak `table_set`, tidak `lay_down`); RNG pengocokan dan buang memakai `expo-crypto` melalui rejection sampling. Hasil match memakai panel ringkas dengan `Siap Lanjut`/`Main Lagi`; riwayat lokal AI dan layar Hasil lengkap tetap menjadi sisa M12.
+- Mode latihan bisa diakses tamu dan offline; pemain manusia duduk di kursi 0 dan bot di kursi lain. Tidak ada perubahan pada engine, event log, SQLite, atau kontrak API server.
+
+## 2026-12-29 — Endpoint API lokal build branch
+
+- Fallback `EXPO_PUBLIC_CEKI_API_URL` untuk build branch tanpa variabel diubah dari `http://localhost:8789` menjadi `http://localhost:8787`, sama dengan port `npm run dev:server`; manifest cleartext loopback tetap hanya aktif untuk build uji lokal dan build tag tetap mewajibkan HTTPS. Perangkat fisik perlu `adb reverse tcp:8787 tcp:8787` agar `localhost:8787` di HP mengarah ke server laptop, lalu APK baru harus dipasang ulang karena URL dibundel saat build (tidak ada auto-update).
+
 ## 2026-12-28 — Penyelesaian M11
 
 - Meja v0.5 diselesaikan di atas WIP M11: urutan tampilan Hand di Meja dapat diatur manual lewat hold-drag memakai helper murni `dragSortTargetIndex`; drag hanya mengubah tampilan lokal dan tidak mengirim event. Tidak ada auto-sort maupun hint combo/Jago.

@@ -28,6 +28,8 @@ interface GameSettingsSheetProps {
   userKind: 'google' | 'guest';
   userId: string;
   haptics: boolean;
+  localMode?: boolean;
+  exitBody?: string | undefined;
   onToggleHaptics: (enabled: boolean) => void;
   onClose: () => void;
   onExit: () => void;
@@ -42,6 +44,8 @@ export function GameSettingsSheet({
   userKind,
   userId,
   haptics,
+  localMode = false,
+  exitBody,
   onToggleHaptics,
   onClose,
   onExit,
@@ -141,19 +145,23 @@ export function GameSettingsSheet({
             <View style={styles.card}>
               <View style={styles.roomRow}>
                 <View style={styles.roomCodeGroup}>
-                  <Text style={styles.microLabel}>{id.game.roomCodeLabel}</Text>
-                  <Text style={styles.roomCode} numberOfLines={1}>{roomCode ?? '-'}</Text>
+                  <Text style={styles.microLabel}>{localMode ? id.ai.localModeLabel : id.game.roomCodeLabel}</Text>
+                  <Text style={[styles.roomCode, localMode && styles.localModeValue]} numberOfLines={1}>
+                    {localMode ? id.ai.localModeValue : roomCode ?? '-'}
+                  </Text>
                 </View>
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={copied ? id.game.copied : id.game.copy}
-                  disabled={roomCode === null}
-                  onPress={() => void copyCode()}
-                  style={({ pressed }) => [styles.copyButton, pressed && styles.pressed]}
-                >
-                  <GameIcon name="copy" size={14} color={colors.ink} />
-                  <Text style={styles.copyLabel}>{id.game.copy}</Text>
-                </Pressable>
+                {!localMode && (
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={copied ? id.game.copied : id.game.copy}
+                    disabled={roomCode === null}
+                    onPress={() => void copyCode()}
+                    style={({ pressed }) => [styles.copyButton, pressed && styles.pressed]}
+                  >
+                    <GameIcon name="copy" size={14} color={colors.ink} />
+                    <Text style={styles.copyLabel}>{id.game.copy}</Text>
+                  </Pressable>
+                )}
                 <View style={styles.divider} />
                 <View style={styles.matchGroup}>
                   <Text style={styles.microLabel}>{id.game.matchLabel}</Text>
@@ -176,7 +184,7 @@ export function GameSettingsSheet({
           embedded
           visible={exitVisible}
           title={id.game.exitTitle}
-          body={id.game.exitBody}
+          body={exitBody ?? id.game.exitBody}
           confirmLabel={id.game.exitConfirm}
           onCancel={() => setExitVisible(false)}
           onConfirm={() => {
@@ -356,6 +364,11 @@ const styles = StyleSheet.create({
     fontSize: textSize.section,
     fontWeight: '700',
     letterSpacing: spacing.xs,
+  },
+  localModeValue: {
+    fontFamily: fontFamily.body,
+    fontSize: textSize.caption,
+    letterSpacing: 0,
   },
   copyButton: {
     minWidth: touch.minimum,

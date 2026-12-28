@@ -44,6 +44,8 @@ import {
   reconcileHandOrder,
   reorderCard,
   selectedInOrder,
+  sortCardsBySuit,
+  sortCardsByValue,
   toggleSelection,
   viewerPlayer,
 } from './rules';
@@ -58,6 +60,8 @@ interface GameScreenProps {
   preferences: DevicePreferences;
   setHaptics: (enabled: boolean) => Promise<void>;
   onExitToMenu: () => void;
+  localMode?: boolean;
+  exitBody?: string;
 }
 
 interface ToastState {
@@ -77,6 +81,8 @@ export function GameScreen({
   preferences,
   setHaptics,
   onExitToMenu,
+  localMode = false,
+  exitBody,
 }: GameScreenProps) {
   const game = view.game;
   const match = game?.match ?? null;
@@ -98,6 +104,7 @@ export function GameScreen({
   const takeoverVisible = typeof takeoverChallenge === 'string' && takeoverChallenge.length > 0;
 
   const [handOrder, setHandOrder] = useState<CardId[]>(ownHand);
+  const [sortStage, setSortStage] = useState<0 | 1 | 2>(0);
   const [selectedIds, setSelectedIds] = useState<CardId[]>([]);
   const [selectedTarget, setSelectedTarget] = useState<CardId | null>(null);
   const [toast, setToast] = useState<ToastState | null>(null);
@@ -107,8 +114,10 @@ export function GameScreen({
   const [takeoverBusy, setTakeoverBusy] = useState(false);
   const [takeoverError, setTakeoverError] = useState('');
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const baseOrderRef = useRef<CardId[]>(ownHand);
 
   useEffect(() => {
+    baseOrderRef.current = reconcileHandOrder(baseOrderRef.current, ownHand);
     setHandOrder((previous) => {
       const next = reconcileHandOrder(previous, ownHand);
       if (next.length === previous.length && next.every((card, index) => card === previous[index])) {
@@ -196,19 +205,62 @@ export function GameScreen({
   const canShowLayDown = matchRunning && !ownArrangePhase && ownSeatRow?.controller !== 'bot' &&
     selectedHandCards.length >= 3 && canLayDownSelection(selectedHandCards, ownTable);
 
-  const handleCardPress = useCallback((card: CardId) => {
+  const toggleCardSelection = useCallback((card: CardId) => {
     if (busy || !canSelectHand || takeoverVisible) return;
     haptic();
     clearToast();
     setSelectedIds((previous) => toggleSelection(previous, card));
   }, [busy, canSelectHand, clearToast, haptic, takeoverVisible]);
 
+  const handleCardTap = useCallback((card: CardId) => {
+    if (selectedIds.length === 0) return;
+    toggleCardSelection(card);
+  }, [selectedIds.length, toggleCardSelection]);
+
+  const handleCardHold = useCallback((card: CardId) => {
+    toggleCardSelection(card);
+  }, [toggleCardSelection]);
+
   const handleMoveCard = useCallback((card: CardId, offset: number) => {
     if (busy) return;
+    const next = moveCardByOffset(handOrder, card, offset);
+    if (next.length === handOrder.length && next.every((candidate, index) => candidate === handOrder[index])) return;
     haptic();
     clearToast();
-    setHandOrder((previous) => moveCardByOffset(previous, card, offset));
-  }, [busy, clearToast, haptic]);
+    baseOrderRef.current = next;
+    setHandOrder(next);
+    setSortStage(0);
+  }, [busy, clearToast, handOrder, haptic]);
+
+  const handleReorderCard = useCallback((card: CardId, toIndex: number) => {
+    const next = reorderCard(handOrder, card, toIndex);
+    if (next.length === handOrder.length && next.every((candidate, index) => candidate === handOrder[index])) return;
+    baseOrderRef.current = next;
+    setHandOrder(next);
+    setSortStage(0);
+  }, [handOrder]);
+
+  const sortLabel = sortStage === 0
+    ? id.game.sortBySuit
+    : sortStage === 1 ? id.game.sortByValue : id.game.sortReset;
+
+  const handleSort = useCallback(() => {
+    if (!matchRunning || busy || takeoverVisible || selectedIds.length > 0) return;
+    haptic();
+    clearToast();
+    if (sortStage === 0) {
+      setHandOrder(sortCardsBySuit(handOrder));
+      setSortStage(1);
+      return;
+    }
+    if (sortStage === 1) {
+      setHandOrder(sortCardsByValue(handOrder));
+      setSortStage(2);
+      return;
+    }
+    setHandOrder(reconcileHandOrder(baseOrderRef.current, ownHand));
+    setSortStage(0);
+  }, [busy, clearToast, handOrder, haptic, matchRunning, ownHand, selectedIds.length, sortStage, takeoverVisible]);
 
   const handleLayDown = useCallback(async () => {
     if (!canShowLayDown || busy) return;
@@ -273,10 +325,6 @@ export function GameScreen({
     clearToast();
     return runAction({ type: 'discard', card });
   }, [busy, clearToast, runAction]);
-
-  const handleReorderCard = useCallback((card: CardId, toIndex: number) => {
-    setHandOrder((previous) => reorderCard(previous, card, toIndex));
-  }, []);
 
   const handleTakeover = useCallback(async (code: string) => {
     if (takeoverBusy) return;
@@ -427,11 +475,16 @@ export function GameScreen({
           score={ownScore}
           enabled={matchRunning && !takeoverVisible}
           canSelect={canSelectHand && !takeoverVisible}
+          selectMode={selectedIds.length > 0}
           jagoMode={ownDrawPhase}
           canLayDown={canShowLayDown}
-          onCardPress={handleCardPress}
+          sortLabel={sortLabel}
+          sortDisabled={selectedIds.length > 0 || !matchRunning || busy || takeoverVisible || ownArrangePhase}
+          onCardTap={handleCardTap}
+          onCardHold={handleCardHold}
           onMoveCard={handleMoveCard}
           onLayDown={() => void handleLayDown()}
+          onSort={handleSort}
         />
 
         {toast !== null && !sheetVisible && !takeoverVisible && (
@@ -457,6 +510,8 @@ export function GameScreen({
           hapticsEnabled={preferences.haptics}
           toastMessage={toast?.message ?? ''}
           toastVariant={toast?.variant ?? 'error'}
+          sortLabel={sortLabel}
+          onSort={handleSort}
           onMoveSelectedToCombo={handleMoveSelectedToCombo}
           onReturnGroup={handleReturnGroup}
           onDiscard={handleDiscard}
@@ -474,6 +529,8 @@ export function GameScreen({
         userKind={session.user.kind}
         userId={session.user.id}
         haptics={preferences.haptics}
+        localMode={localMode}
+        exitBody={exitBody}
         onToggleHaptics={toggleHaptics}
         onClose={() => setSettingsVisible(false)}
         onExit={() => {
@@ -485,7 +542,7 @@ export function GameScreen({
       <ConfirmDialog
         visible={quickExitVisible}
         title={id.game.exitTitle}
-        body={id.game.exitBody}
+        body={exitBody ?? id.game.exitBody}
         confirmLabel={id.game.exitConfirm}
         onCancel={() => setQuickExitVisible(false)}
         onConfirm={() => {

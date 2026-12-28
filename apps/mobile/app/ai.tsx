@@ -17,7 +17,10 @@ export default function AIRoute() {
     <Screen>
       <Text accessibilityRole="header" style={styles.title}>{id.ai.title}</Text>
       <Panel>
-        <Text style={styles.description}>{id.ai.description}</Text>
+        <View style={styles.headingRow}>
+          <Text style={styles.description}>{id.ai.description}</Text>
+          <Text style={styles.experimentalPill}>{id.ai.experimental}</Text>
+        </View>
         <Text style={styles.label}>{id.ai.playerCount}</Text>
         <View style={styles.options}>
           {playerCounts.map((count) => {
@@ -36,7 +39,15 @@ export default function AIRoute() {
             );
           })}
         </View>
+        <View style={styles.easyRow}>
+          <Text style={styles.easyTitle}>{id.ai.easy}</Text>
+          <Text style={styles.easyCaption}>{id.ai.easyCaption}</Text>
+        </View>
       </Panel>
+      <ActionButton
+        label={id.ai.start}
+        onPress={() => router.push(`/ai-game?players=${playerCount}`)}
+      />
       <ActionButton label={id.common.back} onPress={() => router.back()} variant="secondary" />
     </Screen>
   );
@@ -49,11 +60,50 @@ const styles = StyleSheet.create({
     fontSize: textSize.title,
     textAlign: 'center',
   },
+  headingRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
   description: {
+    flex: 1,
     color: colors.inkSoft,
     fontFamily: fontFamily.body,
     fontSize: textSize.body,
-    textAlign: 'center',
+  },
+  experimentalPill: {
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.xs,
+    borderWidth: strokes.thin,
+    borderColor: colors.ink,
+    borderRadius: radii.pill,
+    backgroundColor: colors.yellowLight,
+    color: colors.ink,
+    fontFamily: fontFamily.body,
+    fontSize: textSize.micro,
+    fontWeight: '900',
+  },
+  easyRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    padding: spacing.md,
+    borderWidth: strokes.control,
+    borderColor: colors.ink,
+    borderRadius: radii.control,
+    backgroundColor: colors.yellowPale,
+  },
+  easyTitle: {
+    color: colors.ink,
+    fontFamily: fontFamily.display,
+    fontSize: textSize.body,
+  },
+  easyCaption: {
+    flex: 1,
+    color: colors.inkSoft,
+    fontFamily: fontFamily.body,
+    fontSize: textSize.caption,
+    fontWeight: '700',
   },
   label: {
     color: colors.ink,

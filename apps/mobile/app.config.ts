@@ -9,7 +9,7 @@ const appVersion = process.env.CEKI_ANDROID_VERSION_NAME ?? '0.1.0';
 const androidVersionCode = Number(process.env.CEKI_ANDROID_VERSION_CODE ?? '1');
 const apiUrl = process.env.EXPO_PUBLIC_CEKI_API_URL ?? '';
 const localApiTest = process.env.CEKI_LOCAL_API_TEST === 'true';
-const localApiTestUrl = 'http://localhost:8789';
+const localApiTestUrl = 'http://localhost:8787';
 
 if (!Number.isSafeInteger(androidVersionCode) || androidVersionCode < 1) {
   throw new Error('CEKI_ANDROID_VERSION_CODE must be a positive integer.');

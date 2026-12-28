@@ -169,6 +169,12 @@ async function press(element: ReturnType<typeof screen.getByRole>) {
   });
 }
 
+function hold(element: ReturnType<typeof screen.getByLabelText>) {
+  act(() => {
+    fireEvent(element, 'accessibilityAction', { nativeEvent: { actionName: 'toggle' } });
+  });
+}
+
 async function action(element: ReturnType<typeof screen.getByRole>, name: string) {
   await act(async () => {
     fireEvent(element, 'accessibilityAction', { nativeEvent: { actionName: name } });
@@ -212,7 +218,7 @@ describe('Meja v0.5', () => {
     const context = createContext();
     render(<GameScreen {...context.props} />);
 
-    fireEvent.press(screen.getByLabelText(id.game.handCardA11y('2♠')));
+    hold(screen.getByLabelText(id.game.handCardA11y('2♠')));
     expect(screen.getByText(id.game.selectedCount(1))).toBeTruthy();
     await press(screen.getByRole('button', { name: id.game.deckA11y(30) }));
 
@@ -224,7 +230,7 @@ describe('Meja v0.5', () => {
     const context = createContext();
     render(<GameScreen {...context.props} />);
 
-    fireEvent.press(screen.getByLabelText(id.game.handCardA11y('2♠')));
+    hold(screen.getByLabelText(id.game.handCardA11y('2♠')));
     fireEvent.press(screen.getByLabelText(id.game.handCardA11y('3♠')));
     const discardCard = screen.getByLabelText(id.game.discardCardA11y('5♥'));
     fireEvent.press(discardCard);
@@ -243,7 +249,7 @@ describe('Meja v0.5', () => {
     const context = createContext();
     render(<GameScreen {...context.props} />);
 
-    fireEvent.press(screen.getByLabelText(id.game.handCardA11y('2♠')));
+    hold(screen.getByLabelText(id.game.handCardA11y('2♠')));
     const discardCard = screen.getByLabelText(id.game.discardCardA11y('5♥'));
     fireEvent.press(discardCard);
     await press(discardCard);
@@ -257,7 +263,7 @@ describe('Meja v0.5', () => {
     const context = createContext();
     render(<GameScreen {...context.props} />);
 
-    fireEvent.press(screen.getByLabelText(id.game.handCardA11y('2♠')));
+    hold(screen.getByLabelText(id.game.handCardA11y('2♠')));
     fireEvent.press(screen.getByLabelText(id.game.handCardA11y('3♠')));
     expect(screen.queryByText(id.game.turunkan)).toBeNull();
     fireEvent.press(screen.getByLabelText(id.game.handCardA11y('4♠')));
@@ -274,17 +280,94 @@ describe('Meja v0.5', () => {
     const invalid = createContext();
     const invalidView = buildView({ hand: ['2s', '3s', '7h'], table: [] });
     render(<GameScreen {...invalid.props} view={invalidView.view} />);
-    fireEvent.press(screen.getByLabelText(id.game.handCardA11y('2♠')));
+    hold(screen.getByLabelText(id.game.handCardA11y('2♠')));
     fireEvent.press(screen.getByLabelText(id.game.handCardA11y('3♠')));
     fireEvent.press(screen.getByLabelText(id.game.handCardA11y('7♥')));
     expect(screen.queryByText(id.game.turunkan)).toBeNull();
+  });
+
+  it('enters select mode by holding, disables sort while selecting, and exits after unchecking all cards', () => {
+    const context = createContext();
+    render(<GameScreen {...context.props} />);
+
+    const firstCard = () => screen.getByLabelText(id.game.handCardA11y('2♠'));
+    fireEvent.press(firstCard());
+    expect(screen.queryByText(id.game.selectedCount(1))).toBeNull();
+    expect(screen.getByRole('button', { name: id.game.sortBySuit }).props.accessibilityState)
+      .toEqual({ disabled: false });
+
+    hold(firstCard());
+    expect(screen.getByText(id.game.selectedCount(1))).toBeTruthy();
+    expect(screen.getByRole('button', { name: id.game.sortBySuit }).props.accessibilityState)
+      .toEqual({ disabled: true });
+
+    fireEvent.press(screen.getByLabelText(id.game.handCardA11y('3♠')));
+    expect(screen.getByText(id.game.jagoPill)).toBeTruthy();
+
+    fireEvent.press(firstCard());
+    expect(screen.getByText(id.game.selectedCount(1))).toBeTruthy();
+    fireEvent.press(screen.getByLabelText(id.game.handCardA11y('3♠')));
+    expect(screen.queryByText(id.game.selectedCount(1))).toBeNull();
+    expect(screen.getByRole('button', { name: id.game.sortBySuit }).props.accessibilityState)
+      .toEqual({ disabled: false });
+  });
+
+  it('cycles one-shot hand auto-sort suit, value, then original order and appends new cards right', () => {
+    const context = createContext();
+    const initial = buildView({ hand: ['2s', 'As', '10h', '3s'] });
+    const rendered = render(<GameScreen {...context.props} view={initial.view} />);
+    const labels = () => screen
+      .getAllByLabelText(/^Kartu .* di tangan$/)
+      .map((node) => node.props.accessibilityLabel as string);
+
+    expect(labels()).toEqual([
+      id.game.handCardA11y('2♠'),
+      id.game.handCardA11y('A♠'),
+      id.game.handCardA11y('10♥'),
+      id.game.handCardA11y('3♠'),
+    ]);
+
+    fireEvent.press(screen.getByRole('button', { name: id.game.sortBySuit }));
+    expect(labels()).toEqual([
+      id.game.handCardA11y('2♠'),
+      id.game.handCardA11y('3♠'),
+      id.game.handCardA11y('A♠'),
+      id.game.handCardA11y('10♥'),
+    ]);
+
+    fireEvent.press(screen.getByRole('button', { name: id.game.sortByValue }));
+    expect(labels()).toEqual([
+      id.game.handCardA11y('2♠'),
+      id.game.handCardA11y('3♠'),
+      id.game.handCardA11y('10♥'),
+      id.game.handCardA11y('A♠'),
+    ]);
+
+    const withNewCard = buildView({ hand: ['2s', 'As', '10h', '3s', '5d'] });
+    rendered.rerender(<GameScreen {...context.props} view={withNewCard.view} />);
+    expect(labels()).toEqual([
+      id.game.handCardA11y('2♠'),
+      id.game.handCardA11y('3♠'),
+      id.game.handCardA11y('10♥'),
+      id.game.handCardA11y('A♠'),
+      id.game.handCardA11y('5♦'),
+    ]);
+
+    fireEvent.press(screen.getByRole('button', { name: id.game.sortReset }));
+    expect(labels()).toEqual([
+      id.game.handCardA11y('2♠'),
+      id.game.handCardA11y('A♠'),
+      id.game.handCardA11y('10♥'),
+      id.game.handCardA11y('3♠'),
+      id.game.handCardA11y('5♦'),
+    ]);
   });
 
   it('allows four Aces and gates other Reels on the player own final Seri', () => {
     const aces = createContext();
     const acesView = buildView({ hand: ['As', 'Ah', 'Ad', 'Ac', '7h'], table: [] });
     const rendered = render(<GameScreen {...aces.props} view={acesView.view} />);
-    fireEvent.press(screen.getByLabelText(id.game.handCardA11y('A♠')));
+    hold(screen.getByLabelText(id.game.handCardA11y('A♠')));
     fireEvent.press(screen.getByLabelText(id.game.handCardA11y('A♥')));
     fireEvent.press(screen.getByLabelText(id.game.handCardA11y('A♦')));
     fireEvent.press(screen.getByLabelText(id.game.handCardA11y('A♣')));
@@ -294,7 +377,7 @@ describe('Meja v0.5', () => {
     const withoutSeri = createContext();
     const reelView = buildView({ hand: ['2s', '2h', '2d', '7h'], table: [] });
     const second = render(<GameScreen {...withoutSeri.props} view={reelView.view} />);
-    fireEvent.press(screen.getByLabelText(id.game.handCardA11y('2♠')));
+    hold(screen.getByLabelText(id.game.handCardA11y('2♠')));
     fireEvent.press(screen.getByLabelText(id.game.handCardA11y('2♥')));
     fireEvent.press(screen.getByLabelText(id.game.handCardA11y('2♦')));
     expect(screen.queryByText(id.game.turunkan)).toBeNull();
@@ -303,7 +386,7 @@ describe('Meja v0.5', () => {
     const withSeri = createContext();
     const withTableView = buildView({ hand: ['2s', '2h', '2d', '7h'], table: [['3s', '4s', '5s']] });
     render(<GameScreen {...withSeri.props} view={withTableView.view} />);
-    fireEvent.press(screen.getByLabelText(id.game.handCardA11y('2♠')));
+    hold(screen.getByLabelText(id.game.handCardA11y('2♠')));
     fireEvent.press(screen.getByLabelText(id.game.handCardA11y('2♥')));
     fireEvent.press(screen.getByLabelText(id.game.handCardA11y('2♦')));
     expect(screen.getByRole('button', { name: id.game.turunkan })).toBeTruthy();
@@ -366,6 +449,28 @@ describe('Sheet Susun', () => {
 
     fireEvent.press(sheet.getByLabelText(id.game.handCardA11y('8♥')));
     expect(sheet.getByRole('button', { name: id.game.finishAction('7♥') }).props.accessibilityState)
+      .toEqual({ disabled: false });
+  });
+
+  it('provides one-shot auto-sort in Sheet Susun and disables it while a card is selected', () => {
+    const context = createContext();
+    const arrange = buildView({
+      turnPhase: 'arrange',
+      hand: ['2s', 'As', '10h', '3s'],
+    });
+    render(<GameScreen {...context.props} view={arrange.view} />);
+
+    const sheet = within(screen.getByTestId('sheet-susun'));
+    const sortButton = sheet.getByRole('button', { name: id.game.sortBySuit });
+    expect(sortButton.props.accessibilityState).toEqual({ disabled: false });
+    fireEvent.press(sortButton);
+    expect(sheet.getByRole('button', { name: id.game.sortByValue })).toBeTruthy();
+
+    fireEvent.press(sheet.getByLabelText(id.game.handCardA11y('2♠')));
+    expect(sheet.getByRole('button', { name: id.game.sortByValue }).props.accessibilityState)
+      .toEqual({ disabled: true });
+    fireEvent.press(sheet.getByLabelText(id.game.handCardA11y('2♠')));
+    expect(sheet.getByRole('button', { name: id.game.sortByValue }).props.accessibilityState)
       .toEqual({ disabled: false });
   });
 

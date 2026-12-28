@@ -2,7 +2,7 @@ import { formatCard, type CardId, type TurnDraw } from '@ceki/engine';
 import * as Haptics from 'expo-haptics';
 import { useCallback, useEffect, useRef, useState, type ComponentRef } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { Gesture, GestureDetector } from 'react-native-gesture-handler';
+import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { id } from '../../i18n/id';
@@ -354,7 +354,8 @@ export function SheetSusun({
 
   return (
     <Modal visible transparent={false} animationType="slide" onRequestClose={() => undefined} statusBarTranslucent>
-      <SafeAreaView style={styles.safeArea} edges={['top', 'right', 'bottom', 'left']}>
+      <GestureHandlerRootView style={styles.safeArea}>
+        <SafeAreaView style={styles.safeArea} edges={['top', 'right', 'bottom', 'left']}>
         <View testID="sheet-susun" style={styles.sheet}>
           <View style={styles.handle} />
           <View style={styles.headerRow}>
@@ -570,6 +571,7 @@ export function SheetSusun({
           )}
         </View>
       </SafeAreaView>
+      </GestureHandlerRootView>
     </Modal>
   );
 }

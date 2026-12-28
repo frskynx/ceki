@@ -410,13 +410,13 @@ export function SheetSusun({
               <Text style={styles.comboTitle} numberOfLines={1}>
                 {id.game.comboTitle(pendingGroups.length)}
               </Text>
-              <Text style={styles.comboCaption} numberOfLines={1}>
-                {dragOver === 'combo'
-                  ? id.game.dropToCombo
-                  : pendingGroups.length > 2
-                    ? id.game.comboScroll(pendingGroups.length)
-                    : id.game.comboDragHint}
-              </Text>
+              {(dragOver === 'combo' || pendingGroups.length > 2) && (
+                <Text style={styles.comboCaption} numberOfLines={1}>
+                  {dragOver === 'combo'
+                    ? id.game.dropToCombo
+                    : id.game.comboScroll(pendingGroups.length)}
+                </Text>
+              )}
             </View>
             <ScrollView style={styles.comboScroll} contentContainerStyle={styles.comboContent} nestedScrollEnabled>
               {pendingGroups.length === 0 ? (

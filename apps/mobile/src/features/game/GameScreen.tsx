@@ -524,7 +524,7 @@ const styles = StyleSheet.create({
     minHeight: sizes.topBar.height,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.sm,
+    gap: spacing.xs,
   },
   topBanner: {
     flex: 1,
@@ -536,7 +536,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.xs,
-    paddingHorizontal: spacing.sm,
+    paddingHorizontal: spacing.xs,
     borderWidth: strokes.control,
     borderColor: colors.ink,
     borderRadius: radii.pill,
@@ -566,7 +566,7 @@ const styles = StyleSheet.create({
     opacity: 0.4,
   },
   phaseText: {
-    flexShrink: 1,
+    flexShrink: 0,
     color: colors.ink,
     fontFamily: fontFamily.body,
     fontSize: textSize.micro,

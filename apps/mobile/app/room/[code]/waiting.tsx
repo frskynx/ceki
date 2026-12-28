@@ -1,25 +1,20 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import * as Clipboard from 'expo-clipboard';
 import * as Haptics from 'expo-haptics';
-import EventSource from 'react-native-sse';
 import { useEffect, useMemo, useState } from 'react';
-import { AppState, BackHandler, StyleSheet, Text, View } from 'react-native';
+import { BackHandler, StyleSheet, Text, View } from 'react-native';
 import { LOBBY_COUNTDOWN_MS, MAX_PLAYERS, MIN_PLAYERS } from '@ceki/engine';
 
 import { ApiError } from '../../../src/api/client';
-import { decodeRoomSnapshot, secondsRemaining, type RoomSnapshot } from '../../../src/api/room-snapshot';
+import { secondsRemaining } from '../../../src/api/room-snapshot';
 import { ActionButton } from '../../../src/components/ActionButton';
 import { ConfirmDialog } from '../../../src/components/ConfirmDialog';
 import { Panel, Screen } from '../../../src/components/Screen';
 import { normalizeRoomCode } from '../../../src/features/room/room-code';
 import { id, messageForApiError } from '../../../src/i18n/id';
+import { useServerViewStream } from '../../../src/sse/use-server-view-stream';
 import { useApp } from '../../../src/state/app-context';
 import { colors, fontFamily, motion, radii, spacing, strokes, textSize, touch } from '../../../src/theme/tokens';
-
-interface ReceivedSnapshot {
-  view: RoomSnapshot;
-  receivedAt: number;
-}
 
 const COUNTDOWN_SEGMENTS = Math.ceil(LOBBY_COUNTDOWN_MS / motion.countdownTick);
 
@@ -28,8 +23,7 @@ export default function WaitingRoomRoute() {
   const rawCode = Array.isArray(params.code) ? params.code[0] : params.code;
   const roomCode = useMemo(() => rawCode === undefined ? null : normalizeRoomCode(rawCode), [rawCode]);
   const { api, session, retryConnection, runApi, preferences } = useApp();
-  const [snapshot, setSnapshot] = useState<ReceivedSnapshot | null>(null);
-  const [streamConnected, setStreamConnected] = useState(false);
+  const { snapshot, streamConnected } = useServerViewStream(session?.token ?? null, api, retryConnection);
   const [nowMs, setNowMs] = useState(Date.now());
   const [busy, setBusy] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
@@ -37,100 +31,8 @@ export default function WaitingRoomRoute() {
   const [leaveDialogVisible, setLeaveDialogVisible] = useState(false);
 
   useEffect(() => {
-    if (session === null) {
-      setStreamConnected(false);
-      return;
-    }
-
-    let active = AppState.currentState === 'active';
-    let current: EventSource<'state'> | null = null;
-    let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
-    let retryAttempt = 0;
-
-    const clearReconnectTimer = () => {
-      if (reconnectTimer !== null) clearTimeout(reconnectTimer);
-      reconnectTimer = null;
-    };
-
-    const scheduleReconnect = () => {
-      if (!active || reconnectTimer !== null) return;
-      const baseDelay = Math.min(motion.sseReconnectMax, motion.sseReconnect * 2 ** retryAttempt);
-      retryAttempt = Math.min(retryAttempt + 1, 8);
-      const jitter = Math.floor(Math.random() * motion.sseReconnectJitter);
-      reconnectTimer = setTimeout(() => {
-        reconnectTimer = null;
-        connect();
-      }, baseDelay + jitter);
-    };
-
-    const connect = () => {
-      if (!active) return;
-      clearReconnectTimer();
-      current?.close();
-      let source: EventSource<'state'>;
-      try {
-        source = api.events(session.token);
-      } catch {
-        setStreamConnected(false);
-        scheduleReconnect();
-        return;
-      }
-      current = source;
-      setStreamConnected(false);
-
-      source.addEventListener('open', () => {
-        if (current !== source) return;
-        retryAttempt = 0;
-        setStreamConnected(true);
-      });
-      source.addEventListener('state', (event) => {
-        if (current !== source || event.data === null) return;
-        let value: unknown;
-        try {
-          value = JSON.parse(event.data);
-        } catch {
-          return;
-        }
-        const decoded = decodeRoomSnapshot(value);
-        if (decoded === null) return;
-        setSnapshot({ view: decoded, receivedAt: Date.now() });
-        setNowMs(Date.now());
-        setStreamConnected(true);
-      });
-      source.addEventListener('error', (event) => {
-        if (current !== source) return;
-        source.close();
-        setStreamConnected(false);
-        if (event.type === 'error' && event.xhrStatus === 401) void retryConnection();
-        scheduleReconnect();
-      });
-      source.addEventListener('close', () => {
-        if (current === source) setStreamConnected(false);
-      });
-    };
-
-    const appStateSubscription = AppState.addEventListener('change', (state) => {
-      active = state === 'active';
-      if (active) {
-        retryAttempt = 0;
-        connect();
-      } else {
-        clearReconnectTimer();
-        current?.close();
-        current = null;
-        setStreamConnected(false);
-      }
-    });
-
-    connect();
-    return () => {
-      active = false;
-      appStateSubscription.remove();
-      clearReconnectTimer();
-      current?.close();
-      current = null;
-    };
-  }, [api, retryConnection, session?.token]);
+    if (snapshot !== null) setNowMs(Date.now());
+  }, [snapshot]);
 
   useEffect(() => {
     if (snapshot?.view.phase !== 'countdown') return;
@@ -144,6 +46,12 @@ export default function WaitingRoomRoute() {
   const viewer = waiting ? view.seats.find((seat) => seat.seat === view.viewerSeat) ?? null : null;
   const remaining = snapshot === null ? 0 : secondsRemaining(snapshot.view, snapshot.receivedAt, nowMs);
   const lobbyFlowActive = waiting;
+
+  useEffect(() => {
+    if (roomCode !== null && roomMatches && view?.phase === 'playing') {
+      router.replace(`/game/${roomCode}`);
+    }
+  }, [roomCode, roomMatches, view]);
 
   useEffect(() => {
     if (!lobbyFlowActive) return;
@@ -225,9 +133,7 @@ export default function WaitingRoomRoute() {
     return (
       <Screen>
         <Panel>
-          <Text accessibilityRole="header" style={styles.title}>{id.room.startedTitle}</Text>
-          <Text style={styles.body}>{id.room.startedBody}</Text>
-          <ActionButton label={id.room.returnMenu} onPress={() => router.replace('/menu')} />
+          <Text accessibilityRole="header" style={styles.title}>{id.game.loadingTable}</Text>
         </Panel>
       </Screen>
     );
@@ -250,7 +156,7 @@ export default function WaitingRoomRoute() {
       <Screen>
         <Panel>
           <Text accessibilityRole="header" style={styles.title}>{id.room.unknownTitle}</Text>
-          <Text style={styles.body}>{streamConnected ? id.room.unknownBody : id.room.reconnecting}</Text>
+          <Text style={styles.body}>{streamConnected ? id.room.unknownBody : id.game.reconnecting}</Text>
           <ActionButton label={id.room.returnMenu} onPress={() => router.replace('/menu')} />
         </Panel>
       </Screen>

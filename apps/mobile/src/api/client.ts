@@ -1,4 +1,4 @@
-import { ROOM_CODE_LENGTH } from '@ceki/engine';
+import { ROOM_CODE_LENGTH, type PlayerAction } from '@ceki/engine';
 import type { HistoryItem, UserView } from '@ceki/shared';
 import EventSource from 'react-native-sse';
 
@@ -31,6 +31,8 @@ export interface ApiClient {
   joinRoom(token: string, code: string, name: string): Promise<string>;
   setReady(token: string, ready: boolean): Promise<void>;
   leaveRoom(token: string): Promise<void>;
+  gameAction(token: string, action: PlayerAction): Promise<void>;
+  takeover(token: string, code: string): Promise<void>;
   history(token: string, cursor?: string): Promise<HistoryPage>;
   events(token: string): EventSource<'state'>;
 }
@@ -155,6 +157,12 @@ export function createApiClient(baseUrl: string, fetcher: typeof fetch = fetch):
     },
     async leaveRoom(token: string): Promise<void> {
       okFrom(await request('/api/rooms/leave', 'POST', {}, token));
+    },
+    async gameAction(token: string, action: PlayerAction): Promise<void> {
+      okFrom(await request('/api/game/action', 'POST', action, token));
+    },
+    async takeover(token: string, code: string): Promise<void> {
+      okFrom(await request('/api/game/takeover', 'POST', { code }, token));
     },
     async history(token: string, cursor?: string): Promise<HistoryPage> {
       const query = cursor === undefined ? '' : `?cursor=${encodeURIComponent(cursor)}`;

@@ -1,4 +1,3 @@
-
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { id } from '../i18n/id';
@@ -12,27 +11,50 @@ interface ConfirmDialogProps {
   confirmLabel: string;
   onCancel: () => void;
   onConfirm: () => void;
+  embedded?: boolean;
 }
 
-export function ConfirmDialog({ visible, title, body, confirmLabel, onCancel, onConfirm }: ConfirmDialogProps) {
+function DialogContent({ title, body, confirmLabel, onCancel, onConfirm }: Omit<ConfirmDialogProps, 'visible' | 'embedded'>) {
   return (
-    <Modal transparent animationType="fade" visible={visible} onRequestClose={onCancel}>
-      <View style={styles.overlay} accessibilityViewIsModal>
-        <Pressable
-          accessibilityLabel={id.common.close}
-          accessibilityRole="button"
-          onPress={onCancel}
-          style={StyleSheet.absoluteFill}
-        />
-        <View style={styles.dialog}>
-          <Text accessibilityRole="header" style={styles.title}>{title}</Text>
-          <Text style={styles.body}>{body}</Text>
-          <View style={styles.actions}>
-            <ActionButton label={id.common.cancel} onPress={onCancel} variant="secondary" style={styles.action} />
-            <ActionButton label={confirmLabel} onPress={onConfirm} variant="danger" style={styles.action} />
-          </View>
+    <View style={styles.overlay} accessibilityViewIsModal>
+      <Pressable
+        accessibilityLabel={id.common.close}
+        accessibilityRole="button"
+        onPress={onCancel}
+        style={StyleSheet.absoluteFill}
+      />
+      <View style={styles.dialog}>
+        <Text accessibilityRole="header" style={styles.title}>{title}</Text>
+        <Text style={styles.body}>{body}</Text>
+        <View style={styles.actions}>
+          <ActionButton label={id.common.cancel} onPress={onCancel} variant="secondary" style={styles.action} />
+          <ActionButton label={confirmLabel} onPress={onConfirm} variant="danger" style={styles.action} />
         </View>
       </View>
+    </View>
+  );
+}
+
+export function ConfirmDialog({
+  visible,
+  title,
+  body,
+  confirmLabel,
+  onCancel,
+  onConfirm,
+  embedded = false,
+}: ConfirmDialogProps) {
+  if (embedded) {
+    if (!visible) return null;
+    return (
+      <View style={StyleSheet.absoluteFill}>
+        <DialogContent title={title} body={body} confirmLabel={confirmLabel} onCancel={onCancel} onConfirm={onConfirm} />
+      </View>
+    );
+  }
+  return (
+    <Modal transparent animationType="fade" visible={visible} onRequestClose={onCancel}>
+      <DialogContent title={title} body={body} confirmLabel={confirmLabel} onCancel={onCancel} onConfirm={onConfirm} />
     </Modal>
   );
 }

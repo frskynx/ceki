@@ -57,3 +57,13 @@
 - **Dampak:** fitur berikut tidak masuk PRD/milestone dan tidak dibuat UI maupun placeholder: Banding, Deck reveal/Discard & Deck tab, auto-sort, audio, rank/Elo, AI Normal/Hard, public Online, multi-room >1, chat/spectators, replay, configurable rules, guest merge.
 - **Keputusan pemilik:** fitur eksperimen ditunda.
 - **Tindak lanjut:** dicatat di `docs/mobile/EXPERIMENTS.md`; dievaluasi ulang setelah v2 berjalan.
+
+## C6 — Pindahkan hosting/online ke M13, M12 fokus gameplay Lawan AI Easy (2026-12-29)
+
+- **Sumber:** pemilik (sesi `vibe-change`).
+- **Permintaan (verbatim):** "baca "WORKFLOW.md" dan baca dokumen yang dia mention sebagai konteks biar anda bisa tau apa yang harus di rubah. kepentingan saya sekarang adalah pindahkan pekerjaan hosting ke m13. saya ingin hingga m12 fokus dulu ke bisa uji coba dengan memanfaatkan lawan AI mode easy. rombak rancangan jalur eksekusi supaya saya bisa segera eksekusi m12 yang berkaitan dengan gameplay alih alih mengurus hosting dan online."
+- **Status:** disetujui (2026-12-29)
+- **Klasifikasi awal:** besar (jadwal infra/hosting, batas milestone, kriteria selesai v2, release gate)
+- **Dampak perkiraan:** dokumen (`PRD.md` milestone M12/M13 + definisi selesai, `AGENTS.md` rentang milestone, `WORKFLOW.md` urutan/checklist rilis, `PROGRESS.md`, `docs/mobile/README.md`, `ARCHITECTURE.md`/`FLOWS.md`, `DECISIONS.md` ADR). Tidak ada perubahan kode, aturan domain, event log, skema SQLite, atau kontrak API. Biaya tetap 0. Reversi mudah (hanya penjadwalan dokumen).
+- **Keputusan pemilik:** opsi 1 — M12 gameplay yang dapat diuji lokal dengan Lawan AI Easy (Layar Hasil lengkap, Riwayat daftar+detail gabungan Custom Room + AI lokal, riwayat lokal AI, polish a11y, APK uji dari artifact CI; tanpa Oracle/HTTPS/Google produksi/tag rilis); M13 hosting + online produksi + rilis (deploy Oracle/GCP + HTTPS, APK Release GitHub Releases, 3–4 pemain Custom Room via HTTPS, restart server, audit final, tag v2.0.0). Untuk bot Easy: sudah dibuat dan dipertahankan apa adanya (hanya ambil Deck + buang acak, tanpa mencoba Discard); tidak ada pekerjaan bot di M12, dokumen diselaraskan.
+- **Tindak lanjut:** dokumen diperbarui 2026-12-29 (`CHANGES.md`, `DECISIONS.md`, `PROGRESS.md`, `WORKFLOW.md`, `docs/mobile/ARCHITECTURE.md`, `docs/mobile/FLOWS.md`, `docs/mobile/README.md`); `PRD.md` dan `AGENTS.md` diusulkan di laporan untuk diedit pemilik. Target eksekusi: M12 lalu M13.

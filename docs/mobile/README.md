@@ -35,14 +35,14 @@ Urutan wewenang saat ada konflik isi: **keputusan chat pemilik terbaru > `RULES_
 | `CHANGES.md` | Permintaan perubahan pemilik | Hanya diubah di sesi perubahan dokumen, bukan sesi implementasi. |
 | `DECISIONS.md` | Keputusan teknis/kecil agent | Ditambah agent saat memilih opsi teknis; dicek sebelum mulai. |
 | `PROGRESS.md` | Status milestone | Diperbarui agent di akhir milestone. |
-| `WORKFLOW.md` | Panduan pemilik web v1 | Warisan web; bukan acuan mobile v2. |
+| `WORKFLOW.md` | Panduan pemilik alur eksekusi mobile v2 (M8–M13, termasuk checklist rilis) | Acuan urutan milestone dan cek manual pemilik; status tetap dari `PROGRESS.md`. |
 
 ## Catatan wewenang
 
 - Keputusan chat pemilik terbaru selalu menang atas dokumen mana pun; dokumentasikan perubahan turunannya lewat sesi perubahan dokumen (`CHANGES.md`) atau `DECISIONS.md` bila teknis.
 - `RULES_V2.md` adalah sumber aturan tanpa host: tidak ada host/kick/lepas-klaim kursi/cancel, auto-start, `Siap Lanjut`, timer 90 detik, bot, takeover, room burn, dan amandemennya.
 - `PRD.md` adalah PRD mobile v2 dan tetap sumber acceptance produk untuk hal yang tidak diganti `RULES_V2.md`, desain mobile, atau arsitektur. PRD/STYLE/AGENTS web lama diarsipkan di branch `web-v1` (tag `v1.0-web`).
-- `ARCHITECTURE.md` mengatur bentuk teknis (monorepo, packages, Fastify/Node 24, SQLite `node:sqlite`, Expo, SSE, API v2, deployment) dan daftar pilihan teknis yang diserahkan ke M8–M12. Ia tidak boleh dipakai untuk mengubah aturan main atau acceptance.
+- `ARCHITECTURE.md` mengatur bentuk teknis (monorepo, packages, Fastify/Node 24, SQLite `node:sqlite`, Expo, SSE, API v2, deployment) dan daftar pilihan teknis yang diserahkan ke M8–M13. Ia tidak boleh dipakai untuk mengubah aturan main atau acceptance.
 - `EXPERIMENTS.md` adalah daftar fitur yang ditunda (antara lain Banding, Deck reveal/tab Discard & Deck, auto-sort, audio, rank/Elo, AI Normal/Hard, public Online, multi-room, chat/penonton, replay, merge tamu). Fitur di sana tidak dibangun dan tidak diberi placeholder.
 - `UI_GAPS.md` mencatat delta UI yang belum ada di FigCraft; implementasinya tetap mengikuti token dan batas desain, bukan fitur baru.
 - Status file pada checkout 2026-12-23: folder ini memuat `README.md`, `ARCHITECTURE.md`, `STACK.md`, `DESIGN.md`, `FLOWS.md`, `UI_GAPS.md`, dan `EXPERIMENTS.md`. `DESIGN_MOBILE.md` di root adalah pointer ke dokumen aktif dan arsip; arsip penuh ada di `design/arsip/DESIGN_MOBILE_v0.5.md`.

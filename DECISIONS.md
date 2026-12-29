@@ -1,5 +1,12 @@
 # Keputusan
 
+## 2026-12-29 — C6: hosting/online ke M13, M12 fokus gameplay Lawan AI Easy
+
+- Mengikuti `CHANGES.md` C6 (disetujui pemilik 2026-12-29): M12 dibatasi pada gameplay yang dapat diuji lokal di perangkat dengan Lawan AI Easy — Layar Hasil lengkap (dipakai online dan latihan), Riwayat daftar+detail yang menggabungkan Custom Room (server) dan Lawan AI (lokal), riwayat lokal AI, polish aksesibilitas, serta APK uji dari artifact CI. M12 tidak memerlukan Oracle/GCP, HTTPS, domain, variable `EXPO_PUBLIC_CEKI_API_URL`, login Google produksi, 3–4 manusia online, tag rilis, atau tag `v2.0.0`.
+- M13 menjadi milestone baru "Hosting, online produksi, rilis v2": deploy server ke Oracle Always Free (fallback GCP) + HTTPS Cloudflare Tunnel/Caddy, APK release bertanda tangan di GitHub Releases, verifikasi 3–4 manusia memainkan Custom Room penuh lewat HTTPS, restart server di tengah match, verifikasi riwayat produksi, audit final, checklist rilis, dan tag `v2.0.0` oleh pemilik. Keputusan 2026-12-27/2026-12-29 yang menempatkan deploy publik dan verifikasi online di M12 digantikan oleh keputusan ini.
+- Bot Easy latihan mengikuti arahan pemilik: implementasi yang sudah berjalan (hanya `draw_deck` lalu membuang 1 kartu Hand acak; tidak mengambil Discard, tidak `table_set`, tidak `lay_down`) dipertahankan dan tidak diubah di M12. `FLOWS.md` §7, `ARCHITECTURE.md` §8, dan usulan `PRD.md` F2.4 diselaraskan ke perilaku ini.
+- Tidak ada perubahan aturan domain, event log, skema SQLite, kontrak API, dependency, atau biaya (tetap 0). Workflow rilis tag tetap mewajibkan URL HTTPS; artifact APK uji M12 berasal dari build branch/`workflow_dispatch` yang memakai fallback `http://localhost:8787` dan tetap bisa menjalankan Lawan AI tanpa server.
+
 ## 2026-12-29 — Persiapan prasyarat M12
 
 - `npm run dev:server` kini default ke `DATA_DIR=$PWD/.tmp/dev-data` bila `DATA_DIR` tidak diisi, sehingga server lokal bisa dijalankan dari root tanpa error `/var/lib/ceki`; `.tmp/` ditambahkan ke `.gitignore`. Server produksi/systemd tetap memakai `DATA_DIR=/var/lib/ceki` dari `/etc/ceki/ceki.env`.

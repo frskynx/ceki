@@ -32,7 +32,7 @@ Catatan penting:
 
 ### 1.3 Aturan emas
 
-1. **Satu milestone per sesi**: M8 → M9 → M10 → M11 → M12. Jangan lompat, jangan mulai milestone berikutnya di sesi yang sama.
+1. **Satu milestone per sesi**: M8 → M9 → M10 → M11 → M12 → M13. Jangan lompat, jangan mulai milestone berikutnya di sesi yang sama. M12 adalah gameplay/uji coba lokal (Hasil, Riwayat, Lawan AI Easy, polish, APK uji); M13 adalah hosting/online produksi, rilis APK, dan tag `v2.0.0` (CHANGES C6).
 2. **Jangan percaya laporan agent begitu saja**: jalankan command sendiri dan lakukan cek manual milestone.
 3. **Perubahan perilaku lewat sesi perubahan dokumen**, bukan lewat obrolan langsung.
 4. **Jangan bangun fitur deferred/placeholder**: tidak ada `Online`, `SEGERA`, Banding, Deck reveal, auto-sort, audio, AI Normal/Hard, dll. (lihat `EXPERIMENTS.md`).
@@ -41,15 +41,16 @@ Catatan penting:
 
 ## 2. Setup sekali (sebelum atau sambil berjalan)
 
-Jangan menunda semua setup sampai M12. Tabel ini menunjukkan kapan sesuatu benar-benar dibutuhkan.
+Jangan menunda semua setup sampai M13. Tabel ini menunjukkan kapan sesuatu benar-benar dibutuhkan.
 
 | Kapan | Yang disiapkan | Estimasi |
 |---|---|---|
 | Sebelum M8 | Node 24 LTS, npm, git, repo branch `mobile`, skill `vibe-milestone` | 15–30 menit |
 | Sebelum M9/M10 | Google Cloud OAuth client Android + test users | 30–60 menit |
 | Sebelum M10 | Android Studio/SDK + emulator/perangkat, GitHub Actions + Secrets keystore, APK pertama | 30–60 menit (APK pertama setelah CI siap) |
-| Sebelum M12 | Oracle Cloud Always Free + kartu + ARM Ubuntu VM + domain + Cloudflare Tunnel/Caddy | 1–2 jam |
-| Sebelum M10–M12 | Skill `vercel-react-native-skills`; skill `figcraft`; opsional `game-ui-ux` | 5–15 menit |
+| Sebelum M12 | Perangkat Android untuk sideload artifact APK uji CI; tidak perlu akun/Oracle | 5–10 menit |
+| Sebelum M13 | Oracle Cloud Always Free + kartu + ARM Ubuntu VM + domain + Cloudflare Tunnel/Caddy | 1–2 jam |
+| Sebelum M10–M13 | Skill `vercel-react-native-skills`; skill `figcraft`; opsional `game-ui-ux` | 5–15 menit |
 
 ### 2.1 Dasar (wajib sebelum M8)
 
@@ -76,11 +77,11 @@ Jangan menunda semua setup sampai M12. Tabel ini menunjukkan kapan sesuatu benar
    - `ANDROID_KEYSTORE_PASSWORD`
    - `ANDROID_KEY_ALIAS`
    - `ANDROID_KEY_PASSWORD`
-3. Workflow target: `.github/workflows/android-release.yml`, dipicu tag `v*` dan `workflow_dispatch`; build release APK, `versionCode` naik monoton, `versionName` dari tag, unggah artifact/Release. Agent membuatnya di M10/M12 sesuai PRD.
+3. Workflow target: `.github/workflows/android-release.yml`, dipicu tag `v*` dan `workflow_dispatch`; build release APK, `versionCode` naik monoton, `versionName` dari tag, unggah artifact/Release. Agent membuatnya di M10 dan memperbaruinya di M13 sesuai PRD.
 4. Keystore, password, dan APK **tidak pernah** dikomit. Tidak ada Play Store/iOS.
-5. M10: APK adalah artifact CI. M12: APK release ditandatangani dan dilampirkan ke GitHub Releases.
+5. M10: APK adalah artifact CI. M12: APK uji dari artifact CI (build branch/`workflow_dispatch`, fallback `http://localhost:8787`) dipakai untuk uji Lawan AI di perangkat. M13: APK release ditandatangani dan dilampirkan ke GitHub Releases lewat tag `v*`.
 
-### 2.4 Oracle Cloud (boleh sebelum M12; 1–2 jam)
+### 2.4 Oracle Cloud (boleh sebelum M13; 1–2 jam; tidak diperlukan untuk M12)
 
 1. Buat akun Oracle Cloud **Always Free**; verifikasi kartu tetap diperlukan meski biaya 0.
 2. Buat VM **Ampere A1 ARM, Ubuntu LTS** dalam batas Always Free. Simpan SSH key.
@@ -92,17 +93,17 @@ Jangan menunda semua setup sampai M12. Tabel ini menunjukkan kapan sesuatu benar
 ### 2.5 Skill dan desain (sebelum M10)
 
 1. `vibe-milestone` — dipakai di **setiap** milestone.
-2. `vercel-react-native-skills` — dipakai untuk **M10–M12** (opsional M8–M9, karena belum ada UI React Native).
+2. `vercel-react-native-skills` — dipakai untuk **M10–M13** (opsional M8–M9, karena belum ada UI React Native).
 3. `vibe-change` — sesi perubahan permintaan.
 4. `vibe-audit` — audit read-only (Prompt B).
 5. `figcraft` — memperbarui desain untuk gap di `UI_GAPS.md` sebelum atau paralel M10.
 6. `game-ui-ux` — opsional bila butuh bantuan HUD/timer/overlay/aksesibilitas.
 
-## 3. Loop per milestone (M8–M12)
+## 3. Loop per milestone (M8–M13)
 
 1. **Bersihkan working tree dan baca status.** Di root: `git status` harus bersih dan `git log -1 --oneline` harus commit milestone terakhir. Baca bagian status terakhir di `PROGRESS.md`. Jika ada perubahan belum di-commit, selesaikan dulu; jangan mencampur dua milestone.
-2. **Buka sesi baru** (konteks bersih). Selalu pakai skill `vibe-milestone`. Untuk M10–M12, pastikan `vercel-react-native-skills` tersedia.
-3. **Tempel Prompt A** (bagian 12), ganti `<N>` dan nama milestone. Untuk M10–M12 tambahkan baris skill `vercel-react-native-skills`; M8–M9 cukup `vibe-milestone` (opsional tambah Vercel RN bila agent butuh).
+2. **Buka sesi baru** (konteks bersih). Selalu pakai skill `vibe-milestone`. Untuk M10–M13, pastikan `vercel-react-native-skills` tersedia.
+3. **Tempel Prompt A** (bagian 12), ganti `<N>` dan nama milestone. Untuk M10–M13 tambahkan baris skill `vercel-react-native-skills`; M8–M9 cukup `vibe-milestone` (opsional tambah Vercel RN bila agent butuh).
 4. **Baca laporan agent** dengan format AGENTS: Selesai, Diverifikasi, Keputusan baru, Usulan perubahan dokumen, Cara cek manual. Laporan tanpa command/output bukan bukti.
 5. **Cek sendiri**:
    - jalankan command wajib milestone (bagian 5/6),
@@ -111,7 +112,7 @@ Jangan menunda semua setup sampai M12. Tabel ini menunjukkan kapan sesuatu benar
    - pastikan `PROGRESS.md` diperbarui dan tidak ada dokumen pemilik yang diubah di sesi implementasi.
 6. **Jika gagal**: pakai **Prompt C** di sesi yang sama. Minta reproduksi lewat test gagal dulu, jangan longgarkan test. Ulangi cek. Jika 3 percobaan gagal atau akar masalah tidak jelas, berhenti dan audit.
 7. **Jika lulus**: jangan mulai milestone berikutnya. Tutup sesi, lalu buka sesi baru untuk milestone berikutnya.
-8. **Audit**: setelah M9 (server) dan setelah M12 (final) jalankan Prompt B di sesi baru. Opsional setelah M8 bila ada kecurigaan. Perbaiki temuan serius dengan Prompt C, lalu ulangi `typecheck`/`lint`/`test`.
+8. **Audit**: setelah M9 (server) dan setelah M13 (final sebelum rilis) jalankan Prompt B di sesi baru. Opsional setelah M8 atau M12 bila ada kecurigaan. Perbaiki temuan serius dengan Prompt C, lalu ulangi `typecheck`/`lint`/`test`.
 
 **Command target** (nama pasti ditetapkan di M8; cek `package.json`/laporan agent bila berbeda):
 
@@ -145,7 +146,8 @@ Estimasi di bawah hanya untuk **cek manual pemilik**, bukan waktu pengerjaan age
 | M9 | Server v2 + SQLite + auth + room hostless + riwayat | Google OAuth test setup | Test integrasi + server lokal/HTTP/SSE; tanpa UI mobile | ±20–30 menit |
 | M10 | Mobile shell/auth/menu/room/ruang tunggu/pengaturan | Google OAuth, Android build, GitHub Actions/Secrets | APK pertama dari CI terpasang; login/room/waiting | ±20–30 menit + APK 30–60 menit |
 | M11 | Meja v0.5 + Turunkan + Sheet Susun + timer/bot/reconnect | 3–4 perangkat/emulator | Match penuh; timer; Jago; overlay; reconnect | ±30–45 menit |
-| M12 | Hasil + riwayat + AI + polish/a11y + APK release + deploy | Oracle + release setup | F1–F10; APK Release; HTTPS; 3–4 manusia main penuh | ±45–60 menit + Oracle 1–2 jam |
+| M12 | Hasil + riwayat + Lawan AI + polish/a11y + APK uji | Perangkat Android + artifact APK uji CI (tanpa Oracle/akun eksternal) | Test + APK uji memainkan Lawan AI Easy penuh; Hasil/Riwayat; tanpa hosting | ±30–45 menit |
+| M13 | Hosting + online produksi + rilis APK + audit final | Oracle + release setup | F1–F10; APK Release; HTTPS; 3–4 manusia main penuh; restart | ±45–60 menit + Oracle 1–2 jam |
 
 ## 5. Cek manual detail per milestone
 
@@ -264,53 +266,70 @@ Estimasi di bawah hanya untuk **cek manual pemilik**, bukan waktu pengerjaan age
 11. Reconnect: keluar/pindah aplikasi saat fase `arrange` → banner `Terputus, menyambung ulang` tampil, lalu reconnect memulihkan Sheet Susun, pending, dan tanda `JAGO`/`TARGET`/`IKUT`; saat di Ruang Tunggu kembali ke Ruang Tunggu; state tidak hilang. Bila semua kursi bot, room dibakar dan tidak bisa dilanjutkan (notice layar penuh wajib ada sebelum rilis; uji di M12 bila belum tampil di M11).
 12. Pengaturan dan keluar: pengaturan in-game memuat `Getaran`, kode room, nomor match, `Keluar Match`; dialog konfirmasi; Batal/scrim/Back menutup tanpa aksi; konfirmasi tidak menghapus data lokal/riwayat; keluar saat match tidak melepas kursi (pemain lain melihat terputus/timer/bot).
 
-### 5.5 M12 — Hasil, riwayat, Lawan AI, polish/a11y, rilis APK, deploy
+### 5.5 M12 — Hasil, riwayat, Lawan AI, polish/a11y, APK uji
 
-**Waktu:** ±45–60 menit. **Perangkat:** 3–4 Android/emulator + Android untuk TalkBack; akses ke server HTTPS produksi.
+**Waktu:** ±30–45 menit. **Perangkat:** 1 Android/emulator; artifact APK uji CI. **Akun:** tidak perlu akun eksternal; Oracle/HTTPS/tag rilis tidak diperlukan (milik M13).
 
 1. `git status` bersih; `git log -1 --oneline` harus `M12: ...`; `npm run typecheck`, `npm run lint`, `npm test` lulus.
-2. Layar Hasil:
+2. Ambil APK uji dari artifact workflow GitHub Actions pada branch `mobile` (build branch/`workflow_dispatch`; `EXPO_PUBLIC_CEKI_API_URL` boleh fallback `http://localhost:8787`). Pasang: `adb install -r <path-apk>`. Pastikan tidak ada keystore/password/APK/secret di repo.
+3. Layar Hasil:
+   - dapat dibuka dari latihan Lawan AI (tanpa server) dan dari match Custom Room (uji dengan `npm run dev:server` lokal bila perlu; server produksi diverifikasi di M13);
    - menampilkan penyebab (Ceki win/Explosion/Deck habis), tabel skor (Combo, Finisher, Unmatched, Trap, Explosion, skor match, total), peringkat/Overtaken;
    - hanya dua tab: **Ringkasan** dan **Rincian Kartu**; tidak ada tab `Discard & Deck`, tidak ada Deck reveal, tidak ada `Ajukan Banding`;
-   - Hand semua pemain baru dibuka setelah match selesai; angka berasal dari server/event log.
-3. Siap Lanjut / Hasil 05:
-   - total tertinggi <100 setelah Overtaken → posisi 1 berlabel `memimpin`; tombol **`Siap Lanjut`**; setelah ditekan berubah menjadi **`Menunggu pemain lain`**; kesiapan tiap pemain terlihat; tidak ada timeout;
-   - semua manusia siap → match berikutnya mulai; siap lalu pergi → kursi dimainkan bot; tidak ada bot yang menekan siap;
-   - total tertinggi ≥100 → Hasil 05: juara dirayakan, **tidak ada** `Siap Lanjut`, hanya keluar/menu; game selesai, riwayat dicatat, slot room aktif dilepas (room baru bisa dibuat).
+   - Rincian Kartu menampilkan data per pemain (Combo Terbuka, Combo di Tangan, Finisher, Unmatched, Explosion); Hand semua pemain baru dibuka setelah match selesai; angka berasal dari engine/event log/server;
+   - latihan AI: tombol `Siap Lanjut` untuk match berikutnya bila total tertinggi <100, atau `Main Lagi` setelah juara; Custom Room: tombol **`Siap Lanjut`** lalu **`Menunggu pemain lain`** dengan kesiapan tiap pemain terlihat; Hasil 05 (total tertinggi ≥100) tidak menampilkan `Siap Lanjut`, hanya keluar/menu; tanpa timeout.
 4. Riwayat:
    - tombol `Riwayat` di menu; daftar menggabungkan Custom Room (server) + Lawan AI (lokal) untuk identitas aktif;
    - tamu dan Google terpisah; tidak ada merge tamu→Google; data tamu hilang bila secure storage dihapus;
    - hanya game ber-pemenang (total ≥100) yang masuk; game dibakar/ditinggalkan tanpa pemenang tidak masuk;
    - kartu daftar: posisi akhir, nama pemain lain, tanggal/waktu, sumber (`Custom Room`/`Lawan AI`);
-   - detail: tabel baris nomor match, kolom pemain, sel skor match; loading/error/empty state; tanpa rank/Elo.
+   - detail: tabel baris nomor match, kolom pemain, sel skor match; loading/error/empty state; tanpa rank/Elo;
+   - riwayat Lawan AI lokal tetap tampil dan bertambah tanpa koneksi server.
 5. Lawan AI:
    - lokal di perangkat, Easy saja, 3 pemain (1 manusia + 2 bot) atau 4 pemain (1 manusia + 3 bot);
    - tamu boleh; tidak butuh room/kode/server; tanpa timer 90 detik dan tanpa timeout auto-actions;
-   - tidak ada Normal/Hard atau placeholder; bot Easy tidak memanggil `table_set`/`lay_down`; boleh mencoba target Discard valid dengan Jago, jika tidak ambil Deck, lalu buang acak;
-   - meninggalkan match menghentikan match lokal; hanya game ber-pemenang yang masuk riwayat lokal; tidak menambah total online.
+   - tidak ada Normal/Hard atau placeholder; bot Easy tidak memanggil `table_set`/`lay_down` dan tidak mengambil Discard: hanya `draw_deck` lalu buang kartu acak (perilaku yang sudah ada; tidak diubah di M12);
+   - meninggalkan match menghentikan match lokal; hanya game ber-pemenang yang masuk riwayat lokal; tidak menambah total online;
+   - mainkan minimal satu match 3 pemain dan satu match 4 pemain di perangkat sampai layar Hasil/Riwayat.
 6. Aksesibilitas:
    - target sentuh ≥44×44 dp;
-   - TalkBack mengumumkan label/role/status dan aksi kustom (kartu, Deck, Discard, Table, Pengaturan, Sheet Susun, `Turunkan`, timer, overlay ambil alih), urutan fokus masuk akal;
+   - TalkBack mengumumkan label/role/status dan aksi kustom (kartu, Deck, Discard, Table, Pengaturan, Sheet Susun, `Turunkan`, timer, overlay ambil alih, Hasil, Riwayat), urutan fokus masuk akal;
    - reduced motion: transisi 0 ms, tanpa animasi loop, timer/hitung mundur tetap berjalan secara logis;
    - teks diperbesar tidak memotong aksi; status tidak hanya dibedakan warna; toast diumumkan live region; kontras sesuai DESIGN.
 7. UI gap dan larangan deferred:
-   - timer di Meja + Sheet; overlay ambil alih; notice room dibakar **`Room berakhir`** / **`Semua kursi dijalankan bot. Room ini tidak bisa dilanjutkan.`** / `Kembali ke Menu`; `Siap Lanjut`; `Turunkan`; layar Riwayat sudah ada;
-   - tidak ada `Online`, `SEGERA`, Normal/Hard, audio, pemilih bahasa, `Selesai`, riwayat dummy, Banding, Deck reveal, auto-sort, chat, replay, atau placeholder lain;
+   - timer di Meja + Sheet; overlay ambil alih; notice room dibakar **`Room berakhir`** / **`Semua kursi dijalankan bot. Room ini tidak bisa dilanjutkan.`** / `Kembali ke Menu`; `Siap Lanjut`; `Turunkan`; layar Hasil dan Riwayat sudah ada;
+   - tidak ada fitur deferred/placeholder baru di luar deviasi yang sudah tercatat di `DECISIONS.md` (mis. auto-sort dan tile `Bermain Publik`); `EXPERIMENTS.md` tetap larangan bangun;
    - switch `Getaran` tetap ada; menu tamu/Google dan Pengaturan sesuai UI_GAPS.
-8. APK release:
+8. Tidak ada fitur deferred: periksa menu, Hasil, Pengaturan, Lawan AI, Riwayat; bandingkan dengan `EXPERIMENTS.md`; jangan menambah placeholder baru.
+9. Server & build: `npm run build` lulus; seluruh test engine/server/mobile lulus; tidak ada perubahan skema SQLite, event log, kontrak API, atau dependency baru tanpa catatan `DECISIONS.md`. Deploy, HTTPS, Google produksi, 3–4 manusia online, dan tag rilis **tidak** dikerjakan di M12 (pindah ke M13).
+10. Bukti APK uji: workflow GitHub Actions branch hijau, artifact bisa diunduh, catat commit/versi. `PROGRESS.md` diperbarui; dokumen pemilik tidak diubah di sesi implementasi.
+
+### 5.6 M13 — Hosting, online produksi, rilis APK, audit final
+
+**Waktu:** ±45–60 menit setelah Oracle siap + Oracle 1–2 jam. **Perangkat:** 3–4 Android/emulator + Android untuk TalkBack; akses ke server HTTPS produksi dan GitHub Release.
+
+1. `git status` bersih; `git log -1 --oneline` harus `M13: ...`; `npm run typecheck`, `npm run lint`, `npm test` lulus.
+2. APK release:
    - workflow rilis hijau; APK release **ditandatangani** dan terlampir di GitHub Release; `versionCode` naik;
    - pasang di perangkat bersih secara sideload; login Google dengan package + SHA-1 release dan test user; client secret tidak ada di APK/repo;
    - tidak ada keystore/password/APK di repo; tidak ada Play Store/iOS.
-9. Deploy server:
+3. Deploy server:
    - server berjalan di Oracle Always Free (atau fallback GCP) dengan HTTPS Cloudflare Tunnel/Caddy;
    - `curl -fsS https://<domain>/api/health` → `{"ok":true}`; systemd aktif (`systemctl status ceki`); bind hanya `127.0.0.1:8787` (bukan wildcard);
    - data di `/var/lib/ceki` (atau `DATA_DIR` yang dikonfigurasi), backup rutin tersedia; APK tidak dilayani dari VM;
    - satu-satunya request keluar server adalah verifikasi Google OAuth/JWKS; tidak ada telemetry/analytics.
-10. Uji manusia penuh: 3–4 orang memainkan satu game Custom Room penuh lewat HTTPS dengan APK Release sampai juara. Verifikasi siklus hostless: hitung mundur 5 detik + jeda pemain ke-4, `Siap Lanjut`, timer 90 detik, aksi otomatis, bot, ambil alih 4 karakter, dan room dibakar (buktikan lewat skenario nyata bila memungkinkan, atau test server + uji UI notice).
-11. Restart server saat match: `systemctl restart ceki` di tengah match; klien menampilkan `Terputus, menyambung ulang`, lalu reconnect; Hand/Table/Discard/Deck/giliran/skor sama; timer/bot melanjutkan; tidak ada event duplikat; riwayat tetap; tidak ada total skor tersimpan.
-12. Tidak ada fitur deferred: periksa menu, Hasil, Pengaturan, Lawan AI, Riwayat, dan endpoint; bandingkan dengan `EXPERIMENTS.md`; tidak boleh ada yang terbangun atau placeholder.
-13. Biaya 0: Oracle Always Free/GCP Always Free, SQLite lokal tanpa managed DB, GitHub Actions/Releases gratis, Cloudflare Tunnel/Caddy + domain yang ada. Cek billing tidak muncul tagihan.
-14. Audit final Prompt B; perbaiki temuan serius dengan Prompt C; ulangi `typecheck`/`lint`/`test`; lalu jalankan checklist rilis bagian 11 dan Prompt E.
+4. Uji manusia penuh: 3–4 orang memainkan satu game Custom Room penuh lewat HTTPS dengan APK Release sampai juara. Verifikasi siklus hostless: hitung mundur 5 detik + jeda pemain ke-4, `Siap Lanjut`, timer 90 detik, aksi otomatis, bot, ambil alih 4 karakter, dan room dibakar (buktikan lewat skenario nyata bila memungkinkan, atau test server + uji UI notice).
+5. Layar Hasil online & Siap Lanjut di produksi:
+   - Hasil menampilkan penyebab, tabel skor, peringkat/Overtaken; hanya Ringkasan dan Rincian Kartu;
+   - total tertinggi <100 → posisi 1 berlabel `memimpin`; tombol **`Siap Lanjut`** berubah menjadi **`Menunggu pemain lain`**; kesiapan tiap pemain terlihat; tidak ada timeout;
+   - semua manusia siap → match berikutnya mulai; siap lalu pergi → kursi dimainkan bot; tidak ada bot yang menekan siap;
+   - total tertinggi ≥100 → Hasil 05: juara dirayakan, **tidak ada** `Siap Lanjut`, hanya keluar/menu; game selesai, riwayat dicatat, slot room aktif dilepas (room baru bisa dibuat).
+6. Riwayat produksi: Custom Room via HTTPS + Lawan AI (lokal) tampil per identitas, hanya game ber-pemenang; detail dari event log; tanpa rank/Elo.
+7. Restart server saat match: `systemctl restart ceki` di tengah match; klien menampilkan `Terputus, menyambung ulang`, lalu reconnect; Hand/Table/Discard/Deck/giliran/skor sama; timer/bot melanjutkan; tidak ada event duplikat; riwayat tetap; tidak ada total skor tersimpan.
+8. Tidak ada fitur deferred: periksa menu, Hasil, Pengaturan, Lawan AI, Riwayat, dan endpoint; bandingkan dengan `EXPERIMENTS.md`; tidak boleh ada yang terbangun atau placeholder baru di luar deviasi yang sudah tercatat di `DECISIONS.md`.
+9. Biaya 0: Oracle Always Free/GCP Always Free, SQLite lokal tanpa managed DB, GitHub Actions/Releases gratis, Cloudflare Tunnel/Caddy + domain yang ada. Cek billing tidak muncul tagihan.
+10. Verifikasi F1–F10 dengan bukti APK Release, HTTPS, 3–4 manusia, restart, riwayat, dan pemeriksaan offline.
+11. Audit final Prompt B; perbaiki temuan serius dengan Prompt C; ulangi `typecheck`/`lint`/`test`; lalu jalankan checklist rilis bagian 11 dan Prompt E; owner membuat/mendorong tag `v2.0.0`.
 
 ## 6. Tabel cek cepat per milestone
 
@@ -322,7 +341,8 @@ Setiap milestone: `git status` harus bersih dan `git log -1 --oneline` harus `M<
 | M9 | `npm run typecheck`; `npm run lint`; `npm test`; `DATA_DIR=/tmp/ceki-m9 npm run dev:server`; `curl -s http://127.0.0.1:8787/api/health`; `npm run build` | Health OK; guest/Google; room 4 karakter; `room_exists`; 3–4 join; ke-5 ditolak; countdown 5 detik + jeda pemain ke-4; `Siap Lanjut`; restart pulih; SSE; timer via test; riwayat; build |
 | M10 | `npm run typecheck`; `npm run lint`; `npm test`; `adb install -r <apk>` | APK CI terpasang; guest/Google; menu hanya 4 tombol tanpa Online; tamu dibatasi; buat/gabung room; waiting/siap/jeda; pengaturan nama/logout/getaran; tanpa host; artifact APK |
 | M11 | `npm run typecheck`; `npm run lint`; `npm test`; `adb install -r <apk>` | 3–4 perangkat main; timer di Meja+Sheet; Jago manual tanpa hint; Sheet modal/Back ditolak; pending privat; `Turunkan` (≥3, Reel butuh Seri/4A, hanya Meja); Jago tepat 2; `lock_violated`; Ceki/Trap/Explosion/Deck habis; timeout; terputus→bot; overlay teks persis + 4 karakter + kode salah; reconnect; konfirmasi keluar |
-| M12 | `npm run typecheck`; `npm run lint`; `npm test`; `curl -fsS https://<domain>/api/health`; `adb install -r <apk>`; (di VM) `systemctl status ceki` | Hasil 2 tab; `Siap Lanjut`/`Menunggu pemain lain`; Hasil 05 hanya keluar; riwayat server+lokal per identitas, hanya ber-pemenang; AI Easy 3/4 tanpa timer; 44 dp/TalkBack/reduced motion; APK Release signed; HTTPS/systemd/health; 3–4 manusia main penuh; restart pulih; tanpa deferred; biaya 0 |
+| M12 | `npm run typecheck`; `npm run lint`; `npm test`; `npm run build`; `adb install -r <apk-uji>` | APK uji artifact CI terpasang; Hasil 2 tab (lokal AI + Custom Room via dev server lokal); `Siap Lanjut`/`Menunggu pemain lain`; `Main Lagi`/Hasil 05; riwayat gabungan per identitas, lokal AI offline, hanya ber-pemenang; AI Easy 3/4 tanpa timer, bot tidak berubah; 44 dp/TalkBack/reduced motion; tanpa deferred baru; tanpa Oracle/HTTPS/tag |
+| M13 | `npm run typecheck`; `npm run lint`; `npm test`; `curl -fsS https://<domain>/api/health`; `adb install -r <apk-release>`; (di VM) `systemctl status ceki` | APK Release signed di GitHub Releases; HTTPS/systemd/health; 3–4 manusia main penuh; Hasil online + Siap Lanjut; riwayat produksi; restart pulih; tanpa deferred; biaya 0; audit final & Prompt E |
 
 ## 7. Audit: kapan dan bagaimana
 
@@ -331,8 +351,8 @@ Audit memakai **Prompt B** di sesi baru dan **tidak mengubah kode**.
 Kapan:
 
 1. **Setelah M9** — fokus server: F1, F3, F4, F7 (server), F8, RULES_V2 hostless, tidak ada endpoint host lama, tidak ada kebocoran view, test memakai data sementara, tidak ada request keluar selain Google.
-2. **Setelah M12** — audit final sebelum tag/rilis: seluruh F1–F10, UI_GAPS, EXPERIMENTS, dokumen pemilik tidak diubah, test tidak dilonggarkan, bukti APK Release/deploy/3–4 manusia/restart/riwayat, biaya 0.
-3. **Opsional setelah M8** atau kapan pun bila ada kecurigaan: agent menambah fitur, mengubah dokumen pemilik, atau klaim verifikasi meragukan.
+2. **Setelah M13** — audit final sebelum tag/rilis: seluruh F1–F10, UI_GAPS, EXPERIMENTS, dokumen pemilik tidak diubah, test tidak dilonggarkan, bukti APK Release/deploy/3–4 manusia/restart/riwayat, biaya 0.
+3. **Opsional setelah M8 atau M12** atau kapan pun bila ada kecurigaan: agent menambah fitur, mengubah dokumen pemilik, atau klaim verifikasi meragukan.
 
 Format temuan audit (urut dari paling serius):
 
@@ -371,8 +391,8 @@ Perubahan perilaku, aturan, fitur, stack, atau dokumen **tidak boleh** dilakukan
 
 | Skill | Kapan | Catatan |
 |---|---|---|
-| `vibe-milestone` | Setiap M8–M12 | Alur milestone; tetap ikuti `AGENTS.md` dan dokumen proyek |
-| `vercel-react-native-skills` | M10–M12 (opsional M8–M9) | Panduan React Native/Expo; bukan dependensi proyek |
+| `vibe-milestone` | Setiap M8–M13 | Alur milestone; tetap ikuti `AGENTS.md` dan dokumen proyek |
+| `vercel-react-native-skills` | M10–M13 (opsional M8–M9) | Panduan React Native/Expo; bukan dependensi proyek |
 | `vibe-change` | Sesi perubahan permintaan | Tidak menulis kode saat perubahan dokumen |
 | `vibe-audit` | Prompt B | Audit read-only; jangan ubah kode |
 | `figcraft` | Sebelum/paralel M10 | Memperbarui desain untuk gap `UI_GAPS.md` |
@@ -399,7 +419,7 @@ Jangan tag/rilis sebelum semua kotak tercentang.
 
 - [ ] Audit final Prompt B selesai; temuan serius sudah diperbaiki dan test diulang.
 - [ ] Semua F1–F10 di `PRD.md` lulus.
-- [ ] M8–M12 berstatus **Selesai** di `PROGRESS.md`; commit `M8: ...` sampai `M12: ...` ada.
+- [ ] M8–M13 berstatus **Selesai** di `PROGRESS.md`; commit `M8: ...` sampai `M13: ...` ada.
 - [ ] `npm run typecheck`, `npm run lint`, `npm test` lulus pada sesi terakhir.
 - [ ] APK release ditandatangani ada di GitHub Releases dan terpasang di Android.
 - [ ] Server terdeploy di Oracle Always Free (atau fallback GCP) dengan HTTPS, systemd, bind `127.0.0.1:8787`, health check OK.
@@ -408,7 +428,7 @@ Jangan tag/rilis sebelum semua kotak tercentang.
 - [ ] Riwayat menampilkan Custom Room + Lawan AI per identitas (tamu dan Google), hanya game ber-pemenang.
 - [ ] Tidak ada fitur `EXPERIMENTS.md`/Nanti yang terbangun atau placeholder UI.
 - [ ] Biaya 0; tanpa managed DB; request keluar server hanya verifikasi Google.
-- [ ] Tag rilis `v2.0.0` (atau tag yang ditetapkan M12) dibuat dan didorong oleh owner; catatan rilis/arsip ditulis.
+- [ ] Tag rilis `v2.0.0` (atau tag yang ditetapkan M13) dibuat dan didorong oleh owner; catatan rilis/arsip ditulis.
 - [ ] Branch `web-v1`, tag `v1.0-web`, dan arsip `design/arsip/` tetap utuh; tidak dihapus/ditimpa.
 
 ## 12. Prompt siap tempel
@@ -422,7 +442,7 @@ Kerjakan M<N> saja, "<nama milestone>". Jangan mulai milestone berikutnya. Janga
 
 Jalankan `npm run typecheck`, `npm run lint`, dan `npm test` sebelum menyatakan selesai. Perbarui PROGRESS.md dan akhiri dengan laporan sesuai format di AGENTS.md.
 
-(Jika M10–M12, tambahkan baris ini)
+(Jika M10–M13, tambahkan baris ini)
 Gunakan skill `vercel-react-native-skills`; ikuti STYLE.md, docs/mobile/DESIGN.md, dan UI_GAPS.md; jangan menambah fitur EXPERIMENTS.
 ```
 
@@ -461,7 +481,7 @@ Baca AGENTS.md, PROGRESS.md, DECISIONS.md, CHANGES.md, RULES_V2.md, docs/mobile/
 ```text
 Kamu verifikator rilis, bukan penambah fitur. Jangan mengubah kode atau menambah fitur; jangan mengedit dokumen pemilik.
 
-Baca PRD.md bagian Definisi selesai, PROGRESS.md, RULES_V2.md, docs/mobile/*, dan EXPERIMENTS.md. Jalankan `npm run typecheck`, `npm run lint`, dan `npm test`. Verifikasi daftar rilis final: M8–M12 selesai, F1–F10, APK release di GitHub Releases, server HTTPS di Oracle/GCP dengan health OK, systemd/bind loopback, 3–4 manusia main Custom Room penuh, restart server memulihkan state, riwayat per identitas, tidak ada fitur deferred, biaya 0, web v1 utuh. Laporkan lulus/gagal per item dengan bukti; tandai yang tidak bisa diverifikasi. Jika ada yang gagal, jangan sarankan tag. Jika semua lulus, sarankan tag `v2.0.0` (atau tag yang ditetapkan M12) dan langkah owner untuk membuat/mendorong tag; jangan `git push`.
+Baca PRD.md bagian Definisi selesai, PROGRESS.md, RULES_V2.md, docs/mobile/*, dan EXPERIMENTS.md. Jalankan `npm run typecheck`, `npm run lint`, dan `npm test`. Verifikasi daftar rilis final: M8–M13 selesai, F1–F10, APK release di GitHub Releases, server HTTPS di Oracle/GCP dengan health OK, systemd/bind loopback, 3–4 manusia main Custom Room penuh, restart server memulihkan state, riwayat per identitas, tidak ada fitur deferred, biaya 0, web v1 utuh. Laporkan lulus/gagal per item dengan bukti; tandai yang tidak bisa diverifikasi. Jika ada yang gagal, jangan sarankan tag. Jika semua lulus, sarankan tag `v2.0.0` (atau tag yang ditetapkan M13) dan langkah owner untuk membuat/mendorong tag; jangan `git push`.
 ```
 
 ## 13. Tanda agent mulai melenceng
@@ -472,7 +492,7 @@ Hentikan dan pakai Prompt C dengan contoh konkret bila kamu melihat:
 - agent mengedit `RULES_V2.md`, `PRD.md`, `STYLE.md`, `AGENTS.md`, `docs/mobile/*`, atau `CHANGES.md` di sesi implementasi;
 - agent melonggarkan, menghapus, atau melewati test agar hijau;
 - agent menyatakan “sudah dites” tanpa menyebut command dan hasilnya;
-- agent mulai milestone berikutnya atau melompati urutan M8→M9→M10→M11→M12;
+- agent mulai milestone berikutnya atau melompati urutan M8→M9→M10→M11→M12→M13;
 - agent menambah dependensi tanpa alasan dan tanpa catatan di `DECISIONS.md`;
 - agent memakai `Math.random` di engine/server, menyimpan total skor, atau mengirim informasi privat ke view yang salah;
 - agent commit tanpa pesan `M<n>: ...`, mencampur beberapa milestone, atau mencoba `git push`;
@@ -481,7 +501,7 @@ Hentikan dan pakai Prompt C dengan contoh konkret bila kamu melihat:
 
 ## 14. Setelah rilis final
 
-1. **Tag dan rilis:** owner membuat tag `v2.0.0` (atau tag yang ditetapkan M12) dan mendorongnya untuk memicu workflow rilis; pastikan APK release terlampir di GitHub Releases dan catatan rilis/arsip ditulis.
+1. **Tag dan rilis:** owner membuat tag `v2.0.0` (atau tag yang ditetapkan M13) dan mendorongnya untuk memicu workflow rilis; pastikan APK release terlampir di GitHub Releases dan catatan rilis/arsip ditulis.
 2. **Update aplikasi:** naikkan `versionCode`/rilis tag berikutnya; build APK baru lewat CI; pasang sideload di atas versi lama (`adb install -r`), lalu cek login, room, dan riwayat. Tidak ada Play Store/iOS.
 3. **Minta fitur baru:** mulai lagi dari sesi `vibe-change` (Prompt D), catat di `CHANGES.md`, setujui perubahan dokumen, commit, lalu sesi implementasi baru. Jangan langsung mengubah perilaku di chat.
 4. **Rollback:** untuk aplikasi, pasang APK dari GitHub Release sebelumnya. Untuk server, deploy commit/tag stabil sebelumnya dan restart systemd; restore backup SQLite bila migrasi bermasalah (hentikan service dulu). Jangan menghapus branch/tag arsip.
@@ -489,11 +509,12 @@ Hentikan dan pakai Prompt C dengan contoh konkret bila kamu melihat:
 
 ## 15. Jika M8 sudah selesai, langkah berikutnya
 
-Urutan wajib: **M8 → M9 → M10 → M11 → M12**. Jangan lompat.
+Urutan wajib: **M8 → M9 → M10 → M11 → M12 → M13**. Jangan lompat.
 
 1. **Cek M8:** jalankan cek manual M8 (bagian 5.1), `git status`, dan `git log -1` (`M8: ...`).
 2. **Audit opsional:** bila ragu, jalankan Prompt B setelah M8; perbaiki temuan serius dengan Prompt C.
 3. **Sesi M9:** buka sesi baru, tempel Prompt A untuk `M9 — Server v2 + SQLite + auth + room hostless + riwayat`; setelah laporan, jalankan cek manual M9 (bagian 5.2), lalu audit Prompt B (wajib setelah M9).
 4. **Sesi M10:** sesi baru, Prompt A untuk M10; siapkan APK pertama; cek manual M10 (bagian 5.3).
 5. **Sesi M11:** sesi baru, Prompt A untuk M11; siapkan 3–4 perangkat/emulator; cek manual M11 (bagian 5.4).
-6. **Sesi M12:** sesi baru, Prompt A untuk M12; siapkan Oracle/release; cek manual M12 (bagian 5.5); audit final Prompt B; perbaiki temuan; jalankan Prompt E dan checklist rilis bagian 11; owner membuat/mendorong tag rilis.
+6. **Sesi M12:** sesi baru, Prompt A untuk M12; tidak perlu Oracle/HTTPS/akun eksternal atau tag rilis; pasang artifact APK uji CI di perangkat; cek manual M12 (bagian 5.5); audit opsional bila ada kecurigaan.
+7. **Sesi M13:** sesi baru, Prompt A untuk M13; siapkan Oracle/HTTPS dan release setup; cek manual M13 (bagian 5.6); audit final Prompt B; perbaiki temuan; jalankan Prompt E dan checklist rilis bagian 11; owner membuat/mendorong tag rilis `v2.0.0`.

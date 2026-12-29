@@ -5,6 +5,7 @@ import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-nati
 import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { useReducedMotion } from '../../hooks/use-reduced-motion';
 import { id } from '../../i18n/id';
 import {
   colors,
@@ -94,6 +95,7 @@ export function SheetSusun({
   const sortTargetRef = useRef<number | null>(null);
   const suppressTapRef = useRef(false);
   const tapTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const reducedMotion = useReducedMotion();
   const comboZoneRef = useRef<ViewInstance>(null);
   const handZoneRef = useRef<ViewInstance>(null);
   const gridRef = useRef<ViewInstance>(null);
@@ -343,7 +345,7 @@ export function SheetSusun({
   })();
 
   return (
-    <Modal visible transparent={false} animationType="slide" onRequestClose={() => undefined} statusBarTranslucent>
+    <Modal visible transparent={false} animationType={reducedMotion ? 'none' : 'slide'} onRequestClose={() => undefined} statusBarTranslucent>
       <GestureHandlerRootView style={styles.safeArea}>
         <SafeAreaView style={styles.safeArea} edges={['top', 'right', 'bottom', 'left']}>
         <View testID="sheet-susun" style={styles.sheet}>

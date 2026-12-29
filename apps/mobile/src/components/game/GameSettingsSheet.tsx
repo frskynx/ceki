@@ -15,6 +15,7 @@ import {
   textSize,
   touch,
 } from '../../theme/tokens';
+import { useReducedMotion } from '../../hooks/use-reduced-motion';
 import { ActionButton } from '../ActionButton';
 import { ConfirmDialog } from '../ConfirmDialog';
 import { GameIcon } from '../GameIcon';
@@ -52,6 +53,7 @@ export function GameSettingsSheet({
 }: GameSettingsSheetProps) {
   const [exitVisible, setExitVisible] = useState(false);
   const [copied, setCopied] = useState(false);
+  const reducedMotion = useReducedMotion();
   const copyTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => () => {
@@ -83,7 +85,7 @@ export function GameSettingsSheet({
   };
 
   return (
-    <Modal transparent animationType="fade" visible={visible} onRequestClose={closeTop} statusBarTranslucent>
+    <Modal transparent animationType={reducedMotion ? 'none' : 'fade'} visible={visible} onRequestClose={closeTop} statusBarTranslucent>
       <View style={styles.overlay}>
         <Pressable
           accessibilityRole="button"
@@ -134,6 +136,7 @@ export function GameSettingsSheet({
                 <Switch
                   accessibilityLabel={id.game.vibration}
                   accessibilityRole="switch"
+                  hitSlop={{ top: spacing.sm, bottom: spacing.sm, left: spacing.sm, right: spacing.sm }}
                   onValueChange={onToggleHaptics}
                   thumbColor={colors.cream}
                   trackColor={{ false: colors.disabledBg, true: colors.lime }}
@@ -324,6 +327,7 @@ const styles = StyleSheet.create({
     fontSize: textSize.micro - 1,
   },
   row: {
+    minHeight: touch.minimum,
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,

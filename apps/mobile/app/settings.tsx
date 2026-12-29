@@ -84,6 +84,7 @@ export default function SettingsRoute() {
           <Switch
             accessibilityLabel={id.settings.haptics}
             accessibilityRole="switch"
+            hitSlop={{ top: spacing.sm, bottom: spacing.sm, left: spacing.sm, right: spacing.sm }}
             onValueChange={toggleHaptics}
             thumbColor={colors.cream}
             trackColor={{ false: colors.disabledBg, true: colors.lime }}
@@ -171,6 +172,7 @@ const styles = StyleSheet.create({
     fontWeight: '800',
   },
   preferenceRow: {
+    minHeight: touch.minimum,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',

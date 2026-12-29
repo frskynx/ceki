@@ -5,6 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { id } from '../../i18n/id';
 import { colors, elevation, fontFamily, radii, sizes, spacing, strokes, textSize, touch } from '../../theme/tokens';
+import { useReducedMotion } from '../../hooks/use-reduced-motion';
 import { ActionButton } from '../ActionButton';
 import { GameIcon } from '../GameIcon';
 
@@ -17,6 +18,7 @@ interface TakeoverOverlayProps {
 
 export function TakeoverOverlay({ challenge, busy, errorMessage, onSubmit }: TakeoverOverlayProps) {
   const [code, setCode] = useState('');
+  const reducedMotion = useReducedMotion();
   const chars = useMemo(() => challenge.split(''), [challenge]);
   const complete = code.length === TAKEOVER_CODE_LENGTH;
 
@@ -26,7 +28,7 @@ export function TakeoverOverlay({ challenge, busy, errorMessage, onSubmit }: Tak
   };
 
   return (
-    <Modal visible transparent={false} animationType="fade" onRequestClose={() => undefined} statusBarTranslucent>
+    <Modal visible transparent={false} animationType={reducedMotion ? 'none' : 'fade'} onRequestClose={() => undefined} statusBarTranslucent>
       <SafeAreaView style={styles.safeArea} edges={['top', 'right', 'bottom', 'left']}>
         <View testID="takeover-overlay" style={styles.overlay} accessibilityViewIsModal>
           <View style={styles.panel}>

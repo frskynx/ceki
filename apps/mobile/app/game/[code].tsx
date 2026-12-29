@@ -24,6 +24,8 @@ export default function GameRoute() {
     if (roomCode === null || view === null || !roomMatches) return;
     if (view.phase === 'waiting' || view.phase === 'countdown') {
       router.replace(`/room/${roomCode}/waiting`);
+    } else if (view.phase === 'results' && view.game !== null) {
+      router.replace(`/result/${roomCode}`);
     }
   }, [roomCode, roomMatches, view]);
 
@@ -76,24 +78,10 @@ export default function GameRoute() {
   }
 
   if (view.phase === 'results') {
-    const match = view.game?.match ?? null;
-    const reason = match?.endReason === 'ceki'
-      ? id.game.endReasonCeki
-      : match?.endReason === 'explosion'
-        ? id.game.endReasonExplosion
-        : match?.endReason === 'deck_empty'
-          ? id.game.endReasonDeckEmpty
-          : '';
-    const winner = match?.endReason === 'ceki' && match.endSeat !== null
-      ? view.seats.find((seat) => seat.seat === match.endSeat)?.name ?? null
-      : null;
     return (
       <Screen>
         <Panel>
           <Text accessibilityRole="header" style={styles.title}>{id.game.matchEndedTitle}</Text>
-          {reason !== '' && <Text style={styles.reason}>{reason}</Text>}
-          {winner !== null && <Text style={styles.body}>{id.game.matchWinner(winner)}</Text>}
-          <ActionButton label={id.game.returnMenu} onPress={() => router.replace('/menu')} />
         </Panel>
       </Screen>
     );
@@ -141,12 +129,6 @@ const styles = StyleSheet.create({
     color: colors.ink,
     fontFamily: fontFamily.display,
     fontSize: textSize.title,
-    textAlign: 'center',
-  },
-  reason: {
-    color: colors.ink,
-    fontFamily: fontFamily.display,
-    fontSize: textSize.section,
     textAlign: 'center',
   },
   body: {

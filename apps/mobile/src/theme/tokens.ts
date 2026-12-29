@@ -74,6 +74,10 @@ export const colors = {
   sheetMid: '#FFF8E7',
   sheetBottom: '#FFF0CF',
   badgeCrown: '#FFD21F',
+  rowChampion: '#FFE66D66',
+  tabIdle: '#FFFDF4',
+  resultCard: '#FFFDF4',
+  resultLeader: '#FFF4DC',
 } as const;
 
 export const spacing = {
@@ -106,6 +110,10 @@ export const radii = {
   cardSheetDense: 8.5,
   sheetCard: 10,
   tableCard: 8.5,
+  tab: 14,
+  resultCard: 24,
+  historyCard: 20,
+  scoreTable: 24,
 } as const;
 
 export const strokes = {
@@ -150,6 +158,11 @@ export const textSize = {
   comboLabel: 11,
   comboCaption: 10,
   timerCode: 20,
+  resultCell: 11,
+  resultHeader: 10,
+  resultNumber: 14,
+  championTotal: 40,
+  historyScore: 13,
 } as const;
 
 export const fontFamily = {
@@ -279,5 +292,22 @@ export const sizes = {
   toast: {
     height: 36,
     maxWidth: 358,
+    width: 336,
+  },
+  result: {
+    playerColumnWidth: 76,
+    scoreColumns: 7,
+    chipMinHeight: 64,
+    heroMinHeight: 64,
+    championHeroMinHeight: 148,
+    reasonPillMinWidth: 112,
+    badgeSize: 22,
+    avatarSize: 22,
+    detailAvatarSize: 38,
+  },
+  history: {
+    itemMinHeight: 72,
+    rowMinHeight: 44,
+    matchColumnWidth: 64,
   },
 } as const;

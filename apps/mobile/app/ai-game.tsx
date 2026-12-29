@@ -1,13 +1,12 @@
 import type { PlayerAction, RandomIndex } from '@ceki/engine';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, Text } from 'react-native';
 
 import { ApiError, type ApiClient } from '../src/api/client';
 import type { StoredSession } from '../src/auth/session-store';
 import { ActionButton } from '../src/components/ActionButton';
 import { Panel, Screen } from '../src/components/Screen';
-import { LocalMatchResult } from '../src/features/ai/LocalMatchResult';
 import { createSecureRandomIndex } from '../src/features/ai/random';
 import {
   applyLocalAction,
@@ -19,6 +18,9 @@ import {
   type LocalPlayerCount,
 } from '../src/features/ai/local-game';
 import { GameScreen } from '../src/features/game/GameScreen';
+import { MatchResultScreen } from '../src/features/result/MatchResultScreen';
+import { resultModelFromState } from '../src/features/result/model';
+import { historyIdentityKey } from '../src/storage/ai-history';
 import { id, messageForApiError } from '../src/i18n/id';
 import { useApp } from '../src/state/app-context';
 import { colors, fontFamily, spacing, textSize } from '../src/theme/tokens';
@@ -33,7 +35,7 @@ export default function LocalAiGameRoute() {
   const params = useLocalSearchParams<{ players?: string | string[] }>();
   const rawPlayers = Array.isArray(params.players) ? params.players[0] : params.players;
   const playerCount = parsePlayerCount(rawPlayers);
-  const { session, preferences, setHaptics } = useApp();
+  const { session, preferences, setHaptics, aiHistory } = useApp();
   const randomIndexRef = useRef<RandomIndex | null>(null);
   if (randomIndexRef.current === null) randomIndexRef.current = createSecureRandomIndex();
   const humanName = session?.user.displayName ?? id.menu.guest;
@@ -47,6 +49,17 @@ export default function LocalAiGameRoute() {
   const [errorMessage, setErrorMessage] = useState('');
   const gameRef = useRef<LocalAiSession | null>(game);
   gameRef.current = game;
+  const savedGameIdRef = useRef<string | null>(null);
+  const identity = historyIdentityKey(session?.user ?? null);
+
+  useEffect(() => {
+    if (game === null || game.state.status !== 'finished' || game.state.winnerSeat === null) return;
+    if (aiHistory === undefined || savedGameIdRef.current === game.record.gameId) return;
+    savedGameIdRef.current = game.record.gameId;
+    void aiHistory.save(identity, game.record, new Date().toISOString()).catch(() => {
+      setErrorMessage(id.errors.generic);
+    });
+  }, [aiHistory, game, identity]);
 
   const localApi = useMemo(() => ({
     async gameAction(_token: string, action: PlayerAction): Promise<void> {
@@ -124,12 +137,32 @@ export default function LocalAiGameRoute() {
   }
 
   if (game.state.status === 'finished' || game.state.currentMatch?.status === 'ended') {
+    const model = resultModelFromState(game.state, 0);
+    if (model === null) {
+      return (
+        <Screen>
+          <Panel>
+            <Text accessibilityRole="header" style={styles.title}>{id.ai.matchEnded}</Text>
+            {!!errorMessage && <Text style={styles.body}>{errorMessage}</Text>}
+            <ActionButton label={id.game.returnMenu} onPress={exitToMenu} />
+          </Panel>
+        </Screen>
+      );
+    }
     return (
-      <LocalMatchResult
-        session={game}
-        onNext={startNextMatch}
-        onRestart={restart}
+      <MatchResultScreen
+        model={model}
+        testID="local-result"
+        primaryAction={{
+          label: model.finished ? id.result.playAgain : id.result.readyNext,
+          onPress: model.finished ? restart : startNextMatch,
+        }}
         onExit={exitToMenu}
+        exitLabel={id.result.returnMenu}
+        exitVariant="secondary"
+        exitTitle={id.result.exitLocalTitle}
+        exitBody={id.ai.exitBody}
+        errorMessage={errorMessage}
       />
     );
   }

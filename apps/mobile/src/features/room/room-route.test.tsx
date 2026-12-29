@@ -39,6 +39,7 @@ function renderRoom(overrides: { createRoom?: () => Promise<string>; joinRoom?: 
     logout: async () => undefined,
     updateDisplayName: async () => undefined,
     setHaptics: async () => undefined,
+    aiHistory: { read: async () => [], save: async () => undefined },
   };
   mockedUseApp.mockReturnValue(context);
   render(<RoomRoute />);

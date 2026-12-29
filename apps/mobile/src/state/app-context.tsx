@@ -7,6 +7,7 @@ import { ApiError, createApiClient } from '../api/client';
 import { createSessionStore, type StoredSession } from '../auth/session-store';
 import { logoutAndRestoreGuest, resolveStoredSession } from '../auth/session-lifecycle';
 import { API_BASE_URL } from '../config';
+import { createAiHistoryStore, type AiHistoryStore } from '../storage/ai-history';
 import { createPreferencesStore, type DevicePreferences } from '../storage/preferences';
 
 const api = createApiClient(API_BASE_URL);
@@ -16,9 +17,11 @@ const sessionStore = createSessionStore({
   deleteItemAsync: (key) => SecureStore.deleteItemAsync(key),
 });
 const preferencesStore = createPreferencesStore(AsyncStorage);
+const aiHistoryStore = createAiHistoryStore(AsyncStorage);
 
 interface AppContextValue {
   api: typeof api;
+  aiHistory: AiHistoryStore;
   session: StoredSession | null;
   user: UserView | null;
   initialized: boolean;
@@ -131,6 +134,7 @@ export function AppProvider({ children }: PropsWithChildren) {
 
   const value = useMemo<AppContextValue>(() => ({
     api,
+    aiHistory: aiHistoryStore,
     session,
     user: session?.user ?? null,
     initialized,

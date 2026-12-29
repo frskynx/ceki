@@ -5,6 +5,7 @@ import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-nati
 
 import { id } from '../../i18n/id';
 import { colors, elevation, fontFamily, radii, sizes, spacing, strokes, textSize, touch } from '../../theme/tokens';
+import { useReducedMotion } from '../../hooks/use-reduced-motion';
 import { GameIcon } from '../GameIcon';
 import { PlayingCard } from './PlayingCard';
 
@@ -28,6 +29,7 @@ function TableGroup({ cards }: { cards: readonly CardId[] }) {
 
 export function TableBar({ seats, players, viewerSeat }: TableBarProps) {
   const [open, setOpen] = useState(false);
+  const reducedMotion = useReducedMotion();
   const ownPlayer = players.find((player) => player.seat === viewerSeat) ?? null;
   const ownPending = ownPlayer?.pending ?? [];
   const subtitle = ownPending.length > 0 ? id.game.comboActive : id.game.tableAllCombos(seats.length);
@@ -61,7 +63,7 @@ export function TableBar({ seats, players, viewerSeat }: TableBarProps) {
         </View>
         <Text style={styles.viewLink}>{id.game.view}</Text>
       </Pressable>
-      <Modal transparent animationType="fade" visible={open} onRequestClose={() => setOpen(false)}>
+      <Modal transparent animationType={reducedMotion ? 'none' : 'fade'} visible={open} onRequestClose={() => setOpen(false)}>
         <View style={styles.overlay} accessibilityViewIsModal>
           <Pressable
             accessibilityLabel={id.game.tableSheetClose}

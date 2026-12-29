@@ -1,5 +1,7 @@
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { useReducedMotion } from '../hooks/use-reduced-motion';
+
 import { id } from '../i18n/id';
 import { colors, elevation, fontFamily, radii, spacing, strokes, textSize, touch } from '../theme/tokens';
 import { ActionButton } from './ActionButton';
@@ -24,7 +26,7 @@ function DialogContent({ title, body, confirmLabel, onCancel, onConfirm }: Omit<
         style={StyleSheet.absoluteFill}
       />
       <View style={styles.dialog}>
-        <Text accessibilityRole="header" style={styles.title}>{title}</Text>
+        <Text accessibilityRole="header" accessibilityLiveRegion="polite" style={styles.title}>{title}</Text>
         <Text style={styles.body}>{body}</Text>
         <View style={styles.actions}>
           <ActionButton label={id.common.cancel} onPress={onCancel} variant="secondary" style={styles.action} />
@@ -44,6 +46,8 @@ export function ConfirmDialog({
   onConfirm,
   embedded = false,
 }: ConfirmDialogProps) {
+  const reducedMotion = useReducedMotion();
+
   if (embedded) {
     if (!visible) return null;
     return (
@@ -53,7 +57,7 @@ export function ConfirmDialog({
     );
   }
   return (
-    <Modal transparent animationType="fade" visible={visible} onRequestClose={onCancel}>
+    <Modal transparent animationType={reducedMotion ? 'none' : 'fade'} visible={visible} onRequestClose={onCancel}>
       <DialogContent title={title} body={body} confirmLabel={confirmLabel} onCancel={onCancel} onConfirm={onConfirm} />
     </Modal>
   );

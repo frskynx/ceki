@@ -1,5 +1,5 @@
 import { ROOM_CODE_LENGTH, type PlayerAction } from '@ceki/engine';
-import type { HistoryItem, UserView } from '@ceki/shared';
+import type { HistoryGame, HistoryItem, UserView } from '@ceki/shared';
 import EventSource from 'react-native-sse';
 
 import { motion } from '../theme/tokens';
@@ -34,6 +34,8 @@ export interface ApiClient {
   gameAction(token: string, action: PlayerAction): Promise<void>;
   takeover(token: string, code: string): Promise<void>;
   history(token: string, cursor?: string): Promise<HistoryPage>;
+  historyDetail(token: string, gameId: string): Promise<HistoryGame>;
+  readyNext(token: string): Promise<void>;
   events(token: string): EventSource<'state'>;
 }
 
@@ -55,6 +57,21 @@ function isHistoryItem(value: unknown): value is HistoryItem {
     typeof value.playerName === 'string' && Array.isArray(value.coPlayers) &&
     value.coPlayers.every((name: unknown) => typeof name === 'string') &&
     typeof value.endedAt === 'string' && value.source === 'custom_room';
+}
+
+function isHistoryGame(value: unknown): value is HistoryGame {
+  if (!isRecord(value) || typeof value.gameId !== 'string' || !Number.isInteger(value.position) ||
+    typeof value.winnerName !== 'string' || !Array.isArray(value.players) ||
+    !value.players.every((player: unknown) => isRecord(player) && Number.isInteger(player.seat) && typeof player.name === 'string') ||
+    !Array.isArray(value.matches) || typeof value.endedAt !== 'string' || value.source !== 'custom_room') return false;
+  return value.matches.every((match: unknown) => {
+    if (!isRecord(match) || !Number.isInteger(match.matchIndex) || !Array.isArray(match.scores)) return false;
+    return match.scores.every((score: unknown) =>
+      isRecord(score) && Number.isInteger(score.seat) &&
+      typeof score.combo === 'number' && typeof score.finisher === 'number' &&
+      typeof score.unmatched === 'number' && typeof score.trap === 'number' &&
+      typeof score.explosion === 'number' && typeof score.total === 'number');
+  });
 }
 
 function isRoomCode(value: unknown): value is string {
@@ -164,6 +181,9 @@ export function createApiClient(baseUrl: string, fetcher: typeof fetch = fetch):
     async takeover(token: string, code: string): Promise<void> {
       okFrom(await request('/api/game/takeover', 'POST', { code }, token));
     },
+    async readyNext(token: string): Promise<void> {
+      okFrom(await request('/api/game/ready-next', 'POST', {}, token));
+    },
     async history(token: string, cursor?: string): Promise<HistoryPage> {
       const query = cursor === undefined ? '' : `?cursor=${encodeURIComponent(cursor)}`;
       const value = await request(`/api/history${query}`, 'GET', undefined, token);
@@ -172,6 +192,13 @@ export function createApiClient(baseUrl: string, fetcher: typeof fetch = fetch):
         throw new ApiError('bad_request');
       }
       return { items: value.items, nextCursor: value.nextCursor };
+    },
+    async historyDetail(token: string, gameId: string): Promise<HistoryGame> {
+      const value = await request(`/api/history/${encodeURIComponent(gameId)}`, 'GET', undefined, token);
+      if (!isRecord(value) || value.ok !== true || !isHistoryGame(value.game)) {
+        throw new ApiError('bad_request');
+      }
+      return value.game;
     },
     events(token: string): EventSource<'state'> {
       if (normalizedBaseUrl.length === 0) throw new ApiError('network');

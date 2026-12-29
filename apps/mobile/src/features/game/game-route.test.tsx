@@ -10,7 +10,7 @@ import { useServerViewStream } from '../../sse/use-server-view-stream';
 import { useApp } from '../../state/app-context';
 
 jest.mock('expo-router', () => ({
-  router: { replace: jest.fn() },
+  router: { replace: jest.fn(), push: jest.fn() },
   useLocalSearchParams: () => ({ code: '7K2P' }),
 }));
 jest.mock('../../sse/use-server-view-stream', () => ({
@@ -72,7 +72,7 @@ describe('game route notices', () => {
     expect(router.replace).toHaveBeenCalledWith('/menu');
   });
 
-  it('shows a minimal ended match reason for M11 without the full Hasil screen', () => {
+  it('moves an ended match to the full result screen', async () => {
     mockedUseStream.mockReturnValue({
       snapshot: {
         view: baseView({
@@ -105,9 +105,8 @@ describe('game route notices', () => {
       streamConnected: true,
     });
     render(<GameRoute />);
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith('/result/7K2P'));
     expect(screen.getByText(id.game.matchEndedTitle)).toBeTruthy();
-    expect(screen.getByText(id.game.endReasonDeckEmpty)).toBeTruthy();
-    expect(screen.queryByText(/Siap Lanjut/i)).toBeNull();
   });
 
   it('sends the player back to Ruang Tunggu when the server view is still waiting', async () => {
